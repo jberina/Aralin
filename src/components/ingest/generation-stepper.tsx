@@ -52,11 +52,13 @@ const ORDER: PipelineStage[] = [
 interface GenerationStepperProps {
   stage: PipelineStage;
   chunkCount?: number;
+  statusNote?: string | null;
 }
 
 export function GenerationStepper({
   stage,
   chunkCount,
+  statusNote,
 }: GenerationStepperProps) {
   const currentIdx = ORDER.indexOf(stage);
 
@@ -65,14 +67,16 @@ export function GenerationStepper({
       <BorderBeam duration={5} />
 
       <div className="relative z-10 flex items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h2 className="font-display text-2xl font-semibold text-ink">
             Building your lesson
           </h2>
-          <p className="mt-1 text-xs text-ink-secondary">
-            {chunkCount
-              ? `Working across ${chunkCount} numbered source sections. Keep this tab open.`
-              : "Reading your notes and checking citations..."}
+          <p className="mt-1 text-xs text-ink-secondary truncate">
+            {statusNote
+              ? statusNote
+              : chunkCount
+                ? `Working across ${chunkCount} numbered source sections. Keep this tab open.`
+                : "Reading your notes and checking citations..."}
           </p>
         </div>
         <Loader2 className="h-5 w-5 animate-spin text-accent shrink-0" />

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { languageCodeSchema, sourceChunkSchema } from "@/lib/ai/schemas";
 import { AiConfigurationError, generateLessonSummary } from "@/lib/ai/generate";
-import { extractGeminiCredentialsFromHeaders } from "@/lib/ai/provider";
+import { extractCloudCredentialsFromHeaders } from "@/lib/ai/provider";
 import { verifyGenerationToken } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -35,12 +35,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: tokenCheck.reason }, { status: 403 });
     }
 
-    const creds = extractGeminiCredentialsFromHeaders(request.headers);
+    const { cloud } = extractCloudCredentialsFromHeaders(request.headers);
     const summary = await generateLessonSummary(
       parsed.data.chunks,
       parsed.data.language,
       parsed.data.title,
-      creds
+      cloud
     );
 
     return NextResponse.json({ summary });

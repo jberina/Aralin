@@ -3,15 +3,20 @@
 import React from "react";
 import { ChevronDown, KeyRound } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
-import { useGeminiAccount } from "./gemini-account-provider";
+import { useAiAccount } from "./gemini-account-provider";
 
 interface GeminiAccountButtonProps {
   className?: string;
 }
 
 export function GeminiAccountButton({ className }: GeminiAccountButtonProps) {
-  const { ready, connected, selectedModel, openConnectDialog } =
-    useGeminiAccount();
+  const {
+    ready,
+    connected,
+    activeProviderLabel,
+    activeModelLabel,
+    openConnectDialog,
+  } = useAiAccount();
 
   if (!ready) {
     return (
@@ -35,8 +40,8 @@ export function GeminiAccountButton({ className }: GeminiAccountButtonProps) {
         )}
       >
         <KeyRound className="h-3.5 w-3.5 shrink-0" />
-        <span className="hidden xs:inline sm:inline">Sign in to Gemini</span>
-        <span className="sm:hidden">Sign in</span>
+        <span className="hidden sm:inline">Connect AI</span>
+        <span className="sm:hidden">AI</span>
       </button>
     );
   }
@@ -45,14 +50,17 @@ export function GeminiAccountButton({ className }: GeminiAccountButtonProps) {
     <button
       type="button"
       onClick={openConnectDialog}
-      title={`Signed in to Gemini · Active model: ${selectedModel}`}
+      title={`${activeProviderLabel} · ${activeModelLabel}`}
       className={cn(
-        "inline-flex h-8 max-w-[175px] sm:max-w-[210px] items-center gap-1.5 rounded-full border border-border-strong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent-border cursor-pointer select-none",
+        "inline-flex h-8 max-w-[180px] sm:max-w-[230px] items-center gap-1.5 rounded-full border border-border-strong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent-border cursor-pointer select-none",
         className
       )}
     >
       <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-      <span className="truncate font-mono text-[11px]">{selectedModel}</span>
+      <span className="hidden sm:inline text-[11px] font-semibold text-ink-secondary shrink-0">
+        {activeProviderLabel}
+      </span>
+      <span className="truncate font-mono text-[11px]">{activeModelLabel}</span>
       <ChevronDown className="h-3 w-3 shrink-0 text-ink-muted" />
     </button>
   );

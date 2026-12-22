@@ -8,25 +8,45 @@ import React, {
   useState,
 } from "react";
 import {
+  DEFAULT_CLAUDE_MODEL,
   DEFAULT_GEMINI_MODEL,
+  SUGGESTED_CLAUDE_MODELS,
   SUGGESTED_GEMINI_MODELS,
   sanitizeModelId,
-  type DiscoveredGeminiModel,
+  type AiProviderKind,
+  type DiscoveredModel,
 } from "@/lib/ai/provider";
 import {
-  clearAllGeminiSession,
+  checkWebGpuSupport,
+  CURATED_WEBGPU_MODELS,
+  DEFAULT_OLLAMA_URL,
+  DEFAULT_WEBGPU_MODEL,
+  discoverOllamaModels,
+  type LocalAiConfig,
+} from "@/lib/ai/local-ai";
+import {
+  clearClaudeSession,
+  clearGeminiSession,
+  getCachedClaudeModels,
   getCachedGeminiModels,
+  getSavedActiveProvider,
+  getSavedClaudeModel,
+  getSavedClientClaudeKey,
   getSavedClientGeminiKey,
   getSavedGeminiModel,
+  getSavedLocalAiConfig,
   getSavedOAuthSession,
+  setCachedClaudeModels,
   setCachedGeminiModels,
+  setSavedActiveProvider,
+  setSavedClaudeModel,
+  setSavedClientClaudeKey,
   setSavedClientGeminiKey,
   setSavedGeminiModel,
+  setSavedLocalAiConfig,
   setSavedOAuthSession,
 } from "@/lib/ai/client-key";
 import { GeminiConnectDialog } from "./gemini-connect-dialog";
-
-export type GeminiAuthMode = "oauth" | "api_key" | "none";
 
 interface GoogleTokenResponse {
   access_token?: string;
@@ -49,28 +69,58 @@ interface GoogleAccountsWindow extends Window {
   };
 }
 
-interface GeminiAccountContextValue {
+export interface AiAccountContextValue {
   ready: boolean;
+  /** Currently selected provider for generating lessons, or null if user hasn't picked/signed in yet */
+  activeProvider: AiProviderKind | null;
   connected: boolean;
-  authMode: GeminiAuthMode;
-  accountLabel: string | null;
-  selectedModel: string;
-  models: DiscoveredGeminiModel[];
+
+  // Gemini state
+  geminiConnected: boolean;
+  geminiAuthMode: "oauth" | "api_key" | "none";
+  geminiAccountLabel: string | null;
+  geminiModel: string;
+  geminiModels: DiscoveredModel[];
+
+  // Claude state
+  claudeConnected: boolean;
+  claudeAccountLabel: string | null;
+  claudeModel: string;
+  claudeModels: DiscoveredModel[];
+
+  // Local AI state
+  localConfig: LocalAiConfig;
+  webGpuSupported: boolean;
+  ollamaModels: string[];
+
+  // Active summary helpers
+  activeModelLabel: string;
+  activeProviderLabel: string;
   loadingModels: boolean;
   googleOAuthAvailable: boolean;
+
+  // Dialog controls
   dialogOpen: boolean;
   openConnectDialog: () => void;
   closeConnectDialog: () => void;
-  setSelectedModel: (modelId: string) => void;
-  connectWithApiKey: (apiKey: string) => Promise<DiscoveredGeminiModel[]>;
-  connectWithGoogleOAuth: () => Promise<DiscoveredGeminiModel[]>;
-  refreshModels: () => Promise<DiscoveredGeminiModel[]>;
-  disconnect: () => void;
+
+  // Actions
+  selectActiveProvider: (provider: AiProviderKind) => void;
+  setGeminiModel: (modelId: string) => void;
+  setClaudeModel: (modelId: string) => void;
+  updateLocalConfig: (patch: Partial<LocalAiConfig>) => void;
+  connectGeminiApiKey: (apiKey: string) => Promise<DiscoveredModel[]>;
+  connectGeminiGoogleOAuth: () => Promise<DiscoveredModel[]>;
+  refreshGeminiModels: () => Promise<DiscoveredModel[]>;
+  disconnectGemini: () => void;
+  connectClaudeApiKey: (apiKey: string) => Promise<DiscoveredModel[]>;
+  refreshClaudeModels: () => Promise<DiscoveredModel[]>;
+  disconnectClaude: () => void;
+  testAndLoadOllamaModels: (url: string) => Promise<string[]>;
+  activateLocalAi: (overrideConfig?: Partial<LocalAiConfig>) => void;
 }
 
-const GeminiAccountContext = createContext<GeminiAccountContextValue | null>(
-  null
-);
+const AiAccountContext = createContext<AiAccountContextValue | null>(null);
 
 function loadGoogleGsiScript(): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -83,7 +133,6 @@ function loadGoogleGsiScript(): Promise<void> {
       resolve();
       return;
     }
-
     const existing = document.getElementById("google-gsi-client");
     if (existing) {
       existing.addEventListener("load", () => resolve(), { once: true });
@@ -94,7 +143,6 @@ function loadGoogleGsiScript(): Promise<void> {
       );
       return;
     }
-
     const script = document.createElement("script");
     script.id = "google-gsi-client";
     script.src = "https://accounts.google.com/gsi/client";
@@ -107,10 +155,10 @@ function loadGoogleGsiScript(): Promise<void> {
   });
 }
 
-function maskKeyLabel(key: string): string {
+function maskKeyLabel(prefix: string, key: string): string {
   const clean = key.trim();
-  if (clean.length <= 8) return "Gemini account";
-  return `Key ••••${clean.slice(-4)}`;
+  if (clean.length <= 8) return prefix;
+  return `${prefix} ••••${clean.slice(-4)}`;
 }
 
 export function GeminiAccountProvider({
@@ -122,50 +170,114 @@ export function GeminiAccountProvider({
   const googleOAuthAvailable = googleClientId.length > 10;
 
   const [ready, setReady] = useState(false);
-  const [authMode, setAuthMode] = useState<GeminiAuthMode>("none");
-  const [accountLabel, setAccountLabel] = useState<string | null>(null);
-  const [selectedModel, setSelectedModelState] = useState<string>(
-    DEFAULT_GEMINI_MODEL
+  const [activeProvider, setActiveProviderState] =
+    useState<AiProviderKind | null>(null);
+
+  const [geminiAuthMode, setGeminiAuthMode] = useState<
+    "oauth" | "api_key" | "none"
+  >("none");
+  const [geminiAccountLabel, setGeminiAccountLabel] = useState<string | null>(
+    null
   );
-  const [models, setModels] = useState<DiscoveredGeminiModel[]>(
+  const [geminiModel, setGeminiModelState] = useState(DEFAULT_GEMINI_MODEL);
+  const [geminiModels, setGeminiModels] = useState<DiscoveredModel[]>(
     SUGGESTED_GEMINI_MODELS
   );
+
+  const [claudeConnected, setClaudeConnected] = useState(false);
+  const [claudeAccountLabel, setClaudeAccountLabel] = useState<string | null>(
+    null
+  );
+  const [claudeModel, setClaudeModelState] = useState(DEFAULT_CLAUDE_MODEL);
+  const [claudeModels, setClaudeModels] = useState<DiscoveredModel[]>(
+    SUGGESTED_CLAUDE_MODELS
+  );
+
+  const [localConfig, setLocalConfigState] = useState<LocalAiConfig>({
+    engine: "webgpu",
+    webGpuModel: DEFAULT_WEBGPU_MODEL,
+    ollamaUrl: DEFAULT_OLLAMA_URL,
+    ollamaModel: "",
+  });
+  const [webGpuSupported, setWebGpuSupported] = useState(false);
+  const [ollamaModels, setOllamaModels] = useState<string[]>([]);
+
   const [loadingModels, setLoadingModels] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const hydrateFromStorage = useCallback(() => {
+  useEffect(() => {
+    const hasGpu = checkWebGpuSupport();
+    setWebGpuSupported(hasGpu);
+
     const oauth = getSavedOAuthSession();
-    const apiKey = getSavedClientGeminiKey();
-    const savedModel = getSavedGeminiModel();
-    const cached = getCachedGeminiModels();
+    const gKey = getSavedClientGeminiKey();
+    const gModel = getSavedGeminiModel();
+    const gCached = getCachedGeminiModels();
+    setGeminiModelState(gModel);
+    if (gCached.length > 0) setGeminiModels(gCached);
 
-    setSelectedModelState(savedModel);
-    if (cached.length > 0) {
-      setModels(cached);
-    }
-
+    let gReady = false;
     if (oauth?.accessToken) {
-      setAuthMode("oauth");
-      setAccountLabel(oauth.email || oauth.name || "Google Gemini account");
-    } else if (apiKey) {
-      setAuthMode("api_key");
-      setAccountLabel(maskKeyLabel(apiKey));
-    } else {
-      setAuthMode("none");
-      setAccountLabel(null);
+      setGeminiAuthMode("oauth");
+      setGeminiAccountLabel(oauth.email || oauth.name || "Google Gemini");
+      gReady = true;
+    } else if (gKey) {
+      setGeminiAuthMode("api_key");
+      setGeminiAccountLabel(maskKeyLabel("Gemini", gKey));
+      gReady = true;
     }
+
+    const cKey = getSavedClientClaudeKey();
+    const cModel = getSavedClaudeModel();
+    const cCached = getCachedClaudeModels();
+    setClaudeModelState(cModel);
+    if (cCached.length > 0) setClaudeModels(cCached);
+
+    let cReady = false;
+    if (cKey) {
+      setClaudeConnected(true);
+      setClaudeAccountLabel(maskKeyLabel("Claude", cKey));
+      cReady = true;
+    }
+
+    const savedLocal = getSavedLocalAiConfig();
+    if (!hasGpu && savedLocal.engine === "webgpu") {
+      setLocalConfigState({ ...savedLocal, engine: "extractive" });
+    } else {
+      setLocalConfigState(savedLocal);
+    }
+
+    const savedActive = getSavedActiveProvider();
+    if (savedActive === "gemini" && gReady) {
+      setActiveProviderState("gemini");
+    } else if (savedActive === "claude" && cReady) {
+      setActiveProviderState("claude");
+    } else if (savedActive === "local") {
+      setActiveProviderState("local");
+    } else if (gReady) {
+      setActiveProviderState("gemini");
+      setSavedActiveProvider("gemini");
+    } else if (cReady) {
+      setActiveProviderState("claude");
+      setSavedActiveProvider("claude");
+    } else {
+      setActiveProviderState(null);
+    }
+
     setReady(true);
   }, []);
 
-  useEffect(() => {
-    hydrateFromStorage();
-  }, [hydrateFromStorage]);
+  const selectActiveProvider = useCallback((provider: AiProviderKind) => {
+    setActiveProviderState(provider);
+    setSavedActiveProvider(provider);
+    window.dispatchEvent(new Event("aralin:quota-updated"));
+  }, []);
 
-  const fetchAndStoreModels = useCallback(
+  const fetchAndStoreGeminiModels = useCallback(
     async (payload: {
       apiKey?: string;
       oauthToken?: string;
-    }): Promise<DiscoveredGeminiModel[]> => {
+    }): Promise<DiscoveredModel[]> => {
       setLoadingModels(true);
       try {
         const res = await fetch("/api/gemini/models", {
@@ -174,7 +286,7 @@ export function GeminiAccountProvider({
           body: JSON.stringify(payload),
         });
         const data = (await res.json()) as {
-          models?: DiscoveredGeminiModel[];
+          models?: DiscoveredModel[];
           error?: string;
         };
         if (!res.ok || !data.models) {
@@ -182,24 +294,19 @@ export function GeminiAccountProvider({
             data.error || "Could not verify your Gemini account."
           );
         }
-
-        const resolvedModels =
+        const list =
           data.models.length > 0 ? data.models : SUGGESTED_GEMINI_MODELS;
-        setModels(resolvedModels);
-        setCachedGeminiModels(resolvedModels);
-
-        // If current selected model isn't in the account's list and was default, pick the top model
+        setGeminiModels(list);
+        setCachedGeminiModels(list);
         const current = getSavedGeminiModel();
         if (
-          resolvedModels.length > 0 &&
-          !resolvedModels.some((m) => m.id === current) &&
+          list.length > 0 &&
+          !list.some((m) => m.id === current) &&
           current === DEFAULT_GEMINI_MODEL
         ) {
-          const best = setSavedGeminiModel(resolvedModels[0].id);
-          setSelectedModelState(best);
+          setGeminiModelState(setSavedGeminiModel(list[0].id));
         }
-
-        return resolvedModels;
+        return list;
       } finally {
         setLoadingModels(false);
       }
@@ -207,35 +314,31 @@ export function GeminiAccountProvider({
     []
   );
 
-  const connectWithApiKey = useCallback(
-    async (rawKey: string): Promise<DiscoveredGeminiModel[]> => {
+  const connectGeminiApiKey = useCallback(
+    async (rawKey: string) => {
       const apiKey = rawKey.trim();
       if (apiKey.length < 15) {
         throw new Error(
           "Enter a valid Gemini API key from Google AI Studio (starts with AIza...)."
         );
       }
-
-      const discovered = await fetchAndStoreModels({ apiKey });
+      const list = await fetchAndStoreGeminiModels({ apiKey });
       setSavedOAuthSession(null);
       setSavedClientGeminiKey(apiKey);
-      setAuthMode("api_key");
-      setAccountLabel(maskKeyLabel(apiKey));
-      window.dispatchEvent(new Event("aralin:quota-updated"));
-      return discovered;
+      setGeminiAuthMode("api_key");
+      setGeminiAccountLabel(maskKeyLabel("Gemini", apiKey));
+      selectActiveProvider("gemini");
+      return list;
     },
-    [fetchAndStoreModels]
+    [fetchAndStoreGeminiModels, selectActiveProvider]
   );
 
-  const connectWithGoogleOAuth = useCallback(async (): Promise<
-    DiscoveredGeminiModel[]
-  > => {
+  const connectGeminiGoogleOAuth = useCallback(async () => {
     if (!googleOAuthAvailable) {
       throw new Error(
-        "Google OAuth client ID is not configured on this deployment. Connect using your Google AI Studio Gemini key instead."
+        "Google OAuth client ID is not configured on this deployment. Connect with your Google AI Studio key instead."
       );
     }
-
     await loadGoogleGsiScript();
     const win = window as GoogleAccountsWindow;
     const oauth2 = win.google?.accounts?.oauth2;
@@ -269,16 +372,12 @@ export function GeminiAccountProvider({
 
     const accessToken = tokenResp.access_token!;
     const expiresInSec = tokenResp.expires_in ?? 3500;
-
-    // Fetch user email/name for display
     let email: string | undefined;
     let name: string | undefined;
     try {
       const profileRes = await fetch(
         "https://www.googleapis.com/oauth2/v3/userinfo",
-        {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        }
+        { headers: { Authorization: `Bearer ${accessToken}` } }
       );
       if (profileRes.ok) {
         const profile = (await profileRes.json()) as {
@@ -292,7 +391,7 @@ export function GeminiAccountProvider({
       // Optional display metadata
     }
 
-    const discovered = await fetchAndStoreModels({ oauthToken: accessToken });
+    const list = await fetchAndStoreGeminiModels({ oauthToken: accessToken });
     setSavedClientGeminiKey("");
     setSavedOAuthSession({
       accessToken,
@@ -300,72 +399,252 @@ export function GeminiAccountProvider({
       email,
       name,
     });
-    setAuthMode("oauth");
-    setAccountLabel(email || name || "Google Gemini account");
-    window.dispatchEvent(new Event("aralin:quota-updated"));
-    return discovered;
-  }, [fetchAndStoreModels, googleClientId, googleOAuthAvailable]);
+    setGeminiAuthMode("oauth");
+    setGeminiAccountLabel(email || name || "Google Gemini");
+    selectActiveProvider("gemini");
+    return list;
+  }, [fetchAndStoreGeminiModels, googleClientId, googleOAuthAvailable, selectActiveProvider]);
 
-  const refreshModels = useCallback(async () => {
+  const refreshGeminiModels = useCallback(async () => {
     const oauth = getSavedOAuthSession();
     const apiKey = getSavedClientGeminiKey();
     if (oauth?.accessToken) {
-      return fetchAndStoreModels({ oauthToken: oauth.accessToken });
+      return fetchAndStoreGeminiModels({ oauthToken: oauth.accessToken });
     }
     if (apiKey) {
-      return fetchAndStoreModels({ apiKey });
+      return fetchAndStoreGeminiModels({ apiKey });
     }
     throw new Error("Connect your Gemini account first.");
-  }, [fetchAndStoreModels]);
+  }, [fetchAndStoreGeminiModels]);
 
-  const setSelectedModel = useCallback((modelId: string) => {
-    const clean = setSavedGeminiModel(sanitizeModelId(modelId));
-    setSelectedModelState(clean);
-  }, []);
-
-  const disconnect = useCallback(() => {
-    clearAllGeminiSession();
-    setAuthMode("none");
-    setAccountLabel(null);
-    setModels(SUGGESTED_GEMINI_MODELS);
+  const disconnectGemini = useCallback(() => {
+    clearGeminiSession();
+    setGeminiAuthMode("none");
+    setGeminiAccountLabel(null);
+    setGeminiModels(SUGGESTED_GEMINI_MODELS);
+    if (activeProvider === "gemini") {
+      const fallback = claudeConnected ? "claude" : null;
+      setActiveProviderState(fallback);
+      setSavedActiveProvider(fallback);
+    }
     window.dispatchEvent(new Event("aralin:quota-updated"));
+  }, [activeProvider, claudeConnected]);
+
+  /* ---------- Claude actions ---------- */
+
+  const fetchAndStoreClaudeModels = useCallback(async (apiKey: string) => {
+    setLoadingModels(true);
+    try {
+      const res = await fetch("/api/claude/models", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiKey }),
+      });
+      const data = (await res.json()) as {
+        models?: DiscoveredModel[];
+        error?: string;
+      };
+      if (!res.ok || !data.models) {
+        throw new Error(data.error || "Could not verify your Claude account.");
+      }
+      const list =
+        data.models.length > 0 ? data.models : SUGGESTED_CLAUDE_MODELS;
+      setClaudeModels(list);
+      setCachedClaudeModels(list);
+      const current = getSavedClaudeModel();
+      if (
+        list.length > 0 &&
+        !list.some((m) => m.id === current) &&
+        current === DEFAULT_CLAUDE_MODEL
+      ) {
+        setClaudeModelState(setSavedClaudeModel(list[0].id));
+      }
+      return list;
+    } finally {
+      setLoadingModels(false);
+    }
   }, []);
 
-  const connected = authMode !== "none";
+  const connectClaudeApiKey = useCallback(
+    async (rawKey: string) => {
+      const apiKey = rawKey.trim();
+      if (apiKey.length < 20) {
+        throw new Error(
+          "Enter a valid Anthropic Claude API key (starts with sk-ant-...)."
+        );
+      }
+      const list = await fetchAndStoreClaudeModels(apiKey);
+      setSavedClientClaudeKey(apiKey);
+      setClaudeConnected(true);
+      setClaudeAccountLabel(maskKeyLabel("Claude", apiKey));
+      selectActiveProvider("claude");
+      return list;
+    },
+    [fetchAndStoreClaudeModels, selectActiveProvider]
+  );
+
+  const refreshClaudeModels = useCallback(async () => {
+    const apiKey = getSavedClientClaudeKey();
+    if (!apiKey) throw new Error("Connect your Claude account first.");
+    return fetchAndStoreClaudeModels(apiKey);
+  }, [fetchAndStoreClaudeModels]);
+
+  const disconnectClaude = useCallback(() => {
+    clearClaudeSession();
+    setClaudeConnected(false);
+    setClaudeAccountLabel(null);
+    setClaudeModels(SUGGESTED_CLAUDE_MODELS);
+    if (activeProvider === "claude") {
+      const fallback = geminiAuthMode !== "none" ? "gemini" : null;
+      setActiveProviderState(fallback);
+      setSavedActiveProvider(fallback);
+    }
+    window.dispatchEvent(new Event("aralin:quota-updated"));
+  }, [activeProvider, geminiAuthMode]);
+
+  /* ---------- Local AI actions ---------- */
+
+  const updateLocalConfig = useCallback((patch: Partial<LocalAiConfig>) => {
+    setLocalConfigState((prev) => {
+      const next = { ...prev, ...patch };
+      setSavedLocalAiConfig(next);
+      return next;
+    });
+  }, []);
+
+  const testAndLoadOllamaModels = useCallback(
+    async (url: string) => {
+      setLoadingModels(true);
+      try {
+        const discovered = await discoverOllamaModels(url);
+        setOllamaModels(discovered);
+        setLocalConfigState((prev) => {
+          const next: LocalAiConfig = {
+            ...prev,
+            ollamaUrl: url.trim() || DEFAULT_OLLAMA_URL,
+            ollamaModel:
+              prev.ollamaModel && discovered.includes(prev.ollamaModel)
+                ? prev.ollamaModel
+                : discovered[0] ?? prev.ollamaModel,
+          };
+          setSavedLocalAiConfig(next);
+          return next;
+        });
+        return discovered;
+      } finally {
+        setLoadingModels(false);
+      }
+    },
+    []
+  );
+
+  const activateLocalAi = useCallback(
+    (overrideConfig?: Partial<LocalAiConfig>) => {
+      if (overrideConfig) {
+        updateLocalConfig(overrideConfig);
+      }
+      selectActiveProvider("local");
+    },
+    [selectActiveProvider, updateLocalConfig]
+  );
+
+  const setGeminiModel = useCallback((modelId: string) => {
+    setGeminiModelState(
+      setSavedGeminiModel(sanitizeModelId(modelId, DEFAULT_GEMINI_MODEL))
+    );
+  }, []);
+
+  const setClaudeModel = useCallback((modelId: string) => {
+    setClaudeModelState(
+      setSavedClaudeModel(sanitizeModelId(modelId, DEFAULT_CLAUDE_MODEL))
+    );
+  }, []);
+
+  const geminiConnected = geminiAuthMode !== "none";
+  const connected =
+    activeProvider === "local" ||
+    (activeProvider === "gemini" && geminiConnected) ||
+    (activeProvider === "claude" && claudeConnected);
+
+  const activeProviderLabel =
+    activeProvider === "claude"
+      ? "Claude"
+      : activeProvider === "local"
+        ? "Local AI"
+        : activeProvider === "gemini"
+          ? "Gemini"
+          : "Not connected";
+
+  const activeModelLabel = (() => {
+    if (activeProvider === "claude") return claudeModel;
+    if (activeProvider === "gemini") return geminiModel;
+    if (activeProvider === "local") {
+      if (localConfig.engine === "ollama") {
+        return localConfig.ollamaModel || "Ollama";
+      }
+      if (localConfig.engine === "webgpu" && webGpuSupported) {
+        const found = CURATED_WEBGPU_MODELS.find(
+          (m) => m.id === localConfig.webGpuModel
+        );
+        return found ? found.label.split(" (")[0] : "WebGPU AI";
+      }
+      return "Instant Local";
+    }
+    return "Choose AI";
+  })();
 
   return (
-    <GeminiAccountContext.Provider
+    <AiAccountContext.Provider
       value={{
         ready,
+        activeProvider,
         connected,
-        authMode,
-        accountLabel,
-        selectedModel,
-        models,
+        geminiConnected,
+        geminiAuthMode,
+        geminiAccountLabel,
+        geminiModel,
+        geminiModels,
+        claudeConnected,
+        claudeAccountLabel,
+        claudeModel,
+        claudeModels,
+        localConfig,
+        webGpuSupported,
+        ollamaModels,
+        activeModelLabel,
+        activeProviderLabel,
         loadingModels,
         googleOAuthAvailable,
         dialogOpen,
         openConnectDialog: () => setDialogOpen(true),
         closeConnectDialog: () => setDialogOpen(false),
-        setSelectedModel,
-        connectWithApiKey,
-        connectWithGoogleOAuth,
-        refreshModels,
-        disconnect,
+        selectActiveProvider,
+        setGeminiModel,
+        setClaudeModel,
+        updateLocalConfig,
+        connectGeminiApiKey,
+        connectGeminiGoogleOAuth,
+        refreshGeminiModels,
+        disconnectGemini,
+        connectClaudeApiKey,
+        refreshClaudeModels,
+        disconnectClaude,
+        testAndLoadOllamaModels,
+        activateLocalAi,
       }}
     >
       {children}
       <GeminiConnectDialog />
-    </GeminiAccountContext.Provider>
+    </AiAccountContext.Provider>
   );
 }
 
-export function useGeminiAccount(): GeminiAccountContextValue {
-  const ctx = useContext(GeminiAccountContext);
+export function useAiAccount(): AiAccountContextValue {
+  const ctx = useContext(AiAccountContext);
   if (!ctx) {
-    throw new Error(
-      "useGeminiAccount must be used within GeminiAccountProvider"
-    );
+    throw new Error("useAiAccount must be used within GeminiAccountProvider");
   }
   return ctx;
 }
+
+export const useGeminiAccount = useAiAccount;

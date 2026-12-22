@@ -5,7 +5,7 @@ import {
   AiConfigurationError,
   generateLessonFlashcards,
 } from "@/lib/ai/generate";
-import { extractGeminiCredentialsFromHeaders } from "@/lib/ai/provider";
+import { extractCloudCredentialsFromHeaders } from "@/lib/ai/provider";
 import { verifyGenerationToken } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -38,12 +38,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: tokenCheck.reason }, { status: 403 });
     }
 
-    const creds = extractGeminiCredentialsFromHeaders(request.headers);
+    const { cloud } = extractCloudCredentialsFromHeaders(request.headers);
     const cards = await generateLessonFlashcards(
       parsed.data.chunks,
       parsed.data.language,
       parsed.data.title,
-      creds
+      cloud
     );
 
     return NextResponse.json({ cards });
@@ -54,9 +54,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          err instanceof Error
-            ? err.message
-            : "Failed to create flashcards.",
+          err instanceof Error ? err.message : "Failed to create flashcards.",
       },
       { status: 500 }
     );

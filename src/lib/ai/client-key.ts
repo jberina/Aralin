@@ -1,13 +1,28 @@
 import {
+  DEFAULT_CLAUDE_MODEL,
   DEFAULT_GEMINI_MODEL,
   sanitizeModelId,
-  type DiscoveredGeminiModel,
+  type AiProviderKind,
+  type DiscoveredModel,
+  type LocalAiEngine,
 } from "./provider";
+import {
+  DEFAULT_OLLAMA_URL,
+  DEFAULT_WEBGPU_MODEL,
+  type LocalAiConfig,
+} from "./local-ai";
 
-const KEY_API = "aralin-gemini-api-key";
-const KEY_OAUTH = "aralin-gemini-oauth";
-const KEY_MODEL = "aralin-gemini-model";
-const KEY_MODELS_CACHE = "aralin-gemini-models-cache";
+const KEY_ACTIVE_PROVIDER = "aralin-active-ai-provider";
+const KEY_GEMINI_API = "aralin-gemini-api-key";
+const KEY_GEMINI_OAUTH = "aralin-gemini-oauth";
+const KEY_GEMINI_MODEL = "aralin-gemini-model";
+const KEY_GEMINI_CACHE = "aralin-gemini-models-cache";
+
+const KEY_CLAUDE_API = "aralin-claude-api-key";
+const KEY_CLAUDE_MODEL = "aralin-claude-model";
+const KEY_CLAUDE_CACHE = "aralin-claude-models-cache";
+
+const KEY_LOCAL_CONFIG = "aralin-local-ai-config";
 
 export interface StoredOAuthSession {
   accessToken: string;
@@ -16,37 +31,52 @@ export interface StoredOAuthSession {
   name?: string;
 }
 
-export function getSavedClientGeminiKey(): string {
+function safeGet(key: string): string {
   if (typeof window === "undefined") return "";
   try {
-    return window.localStorage.getItem(KEY_API)?.trim() ?? "";
+    return window.localStorage.getItem(key) ?? "";
   } catch {
     return "";
   }
 }
 
-export function setSavedClientGeminiKey(key: string): void {
+function safeSet(key: string, value: string): void {
   if (typeof window === "undefined") return;
   try {
-    const trimmed = key.trim();
-    if (!trimmed) {
-      window.localStorage.removeItem(KEY_API);
-    } else {
-      window.localStorage.setItem(KEY_API, trimmed);
-    }
+    if (!value) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
   } catch {
     // Ignore storage restriction
   }
 }
 
+export function getSavedActiveProvider(): AiProviderKind | null {
+  const val = safeGet(KEY_ACTIVE_PROVIDER);
+  if (val === "gemini" || val === "claude" || val === "local") return val;
+  return null;
+}
+
+export function setSavedActiveProvider(provider: AiProviderKind | null): void {
+  safeSet(KEY_ACTIVE_PROVIDER, provider ?? "");
+}
+
+/* ---------- Gemini ---------- */
+
+export function getSavedClientGeminiKey(): string {
+  return safeGet(KEY_GEMINI_API).trim();
+}
+
+export function setSavedClientGeminiKey(key: string): void {
+  safeSet(KEY_GEMINI_API, key.trim());
+}
+
 export function getSavedOAuthSession(): StoredOAuthSession | null {
-  if (typeof window === "undefined") return null;
+  const raw = safeGet(KEY_GEMINI_OAUTH);
+  if (!raw) return null;
   try {
-    const raw = window.localStorage.getItem(KEY_OAUTH);
-    if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredOAuthSession;
     if (!parsed.accessToken || Date.now() >= parsed.expiresAt) {
-      window.localStorage.removeItem(KEY_OAUTH);
+      safeSet(KEY_GEMINI_OAUTH, "");
       return null;
     }
     return parsed;
@@ -56,88 +86,147 @@ export function getSavedOAuthSession(): StoredOAuthSession | null {
 }
 
 export function setSavedOAuthSession(session: StoredOAuthSession | null): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (!session) {
-      window.localStorage.removeItem(KEY_OAUTH);
-    } else {
-      window.localStorage.setItem(KEY_OAUTH, JSON.stringify(session));
-    }
-  } catch {
-    // Ignore storage restriction
-  }
+  safeSet(KEY_GEMINI_OAUTH, session ? JSON.stringify(session) : "");
 }
 
 export function getSavedGeminiModel(): string {
-  if (typeof window === "undefined") return DEFAULT_GEMINI_MODEL;
-  try {
-    const stored = window.localStorage.getItem(KEY_MODEL);
-    return sanitizeModelId(stored);
-  } catch {
-    return DEFAULT_GEMINI_MODEL;
-  }
+  return sanitizeModelId(safeGet(KEY_GEMINI_MODEL), DEFAULT_GEMINI_MODEL);
 }
 
 export function setSavedGeminiModel(modelId: string): string {
-  const clean = sanitizeModelId(modelId);
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(KEY_MODEL, clean);
-    } catch {
-      // Ignore storage restriction
-    }
-  }
+  const clean = sanitizeModelId(modelId, DEFAULT_GEMINI_MODEL);
+  safeSet(KEY_GEMINI_MODEL, clean);
   return clean;
 }
 
-export function getCachedGeminiModels(): DiscoveredGeminiModel[] {
-  if (typeof window === "undefined") return [];
+export function getCachedGeminiModels(): DiscoveredModel[] {
+  const raw = safeGet(KEY_GEMINI_CACHE);
+  if (!raw) return [];
   try {
-    const raw = window.localStorage.getItem(KEY_MODELS_CACHE);
-    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as DiscoveredGeminiModel[]) : [];
+    return Array.isArray(parsed) ? (parsed as DiscoveredModel[]) : [];
   } catch {
     return [];
   }
 }
 
-export function setCachedGeminiModels(models: DiscoveredGeminiModel[]): void {
-  if (typeof window === "undefined") return;
+export function setCachedGeminiModels(models: DiscoveredModel[]): void {
+  safeSet(KEY_GEMINI_CACHE, JSON.stringify(models));
+}
+
+export function clearGeminiSession(): void {
+  safeSet(KEY_GEMINI_API, "");
+  safeSet(KEY_GEMINI_OAUTH, "");
+  safeSet(KEY_GEMINI_CACHE, "");
+}
+
+/* ---------- Claude ---------- */
+
+export function getSavedClientClaudeKey(): string {
+  return safeGet(KEY_CLAUDE_API).trim();
+}
+
+export function setSavedClientClaudeKey(key: string): void {
+  safeSet(KEY_CLAUDE_API, key.trim());
+}
+
+export function getSavedClaudeModel(): string {
+  return sanitizeModelId(safeGet(KEY_CLAUDE_MODEL), DEFAULT_CLAUDE_MODEL);
+}
+
+export function setSavedClaudeModel(modelId: string): string {
+  const clean = sanitizeModelId(modelId, DEFAULT_CLAUDE_MODEL);
+  safeSet(KEY_CLAUDE_MODEL, clean);
+  return clean;
+}
+
+export function getCachedClaudeModels(): DiscoveredModel[] {
+  const raw = safeGet(KEY_CLAUDE_CACHE);
+  if (!raw) return [];
   try {
-    window.localStorage.setItem(KEY_MODELS_CACHE, JSON.stringify(models));
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as DiscoveredModel[]) : [];
   } catch {
-    // Ignore storage restriction
+    return [];
   }
 }
 
-export function clearAllGeminiSession(): void {
-  if (typeof window === "undefined") return;
+export function setCachedClaudeModels(models: DiscoveredModel[]): void {
+  safeSet(KEY_CLAUDE_CACHE, JSON.stringify(models));
+}
+
+export function clearClaudeSession(): void {
+  safeSet(KEY_CLAUDE_API, "");
+  safeSet(KEY_CLAUDE_CACHE, "");
+}
+
+/* ---------- Local AI ---------- */
+
+export function getSavedLocalAiConfig(): LocalAiConfig {
+  const fallback: LocalAiConfig = {
+    engine: "webgpu",
+    webGpuModel: DEFAULT_WEBGPU_MODEL,
+    ollamaUrl: DEFAULT_OLLAMA_URL,
+    ollamaModel: "",
+  };
+  const raw = safeGet(KEY_LOCAL_CONFIG);
+  if (!raw) return fallback;
   try {
-    window.localStorage.removeItem(KEY_API);
-    window.localStorage.removeItem(KEY_OAUTH);
-    window.localStorage.removeItem(KEY_MODELS_CACHE);
+    const parsed = JSON.parse(raw) as Partial<LocalAiConfig>;
+    const engine: LocalAiEngine =
+      parsed.engine === "ollama" ||
+      parsed.engine === "extractive" ||
+      parsed.engine === "webgpu"
+        ? parsed.engine
+        : "webgpu";
+    return {
+      engine,
+      webGpuModel: parsed.webGpuModel?.trim() || DEFAULT_WEBGPU_MODEL,
+      ollamaUrl: parsed.ollamaUrl?.trim() || DEFAULT_OLLAMA_URL,
+      ollamaModel: parsed.ollamaModel?.trim() || "",
+    };
   } catch {
-    // Ignore storage restriction
+    return fallback;
   }
 }
+
+export function setSavedLocalAiConfig(config: LocalAiConfig): void {
+  safeSet(KEY_LOCAL_CONFIG, JSON.stringify(config));
+}
+
+/* ---------- Unified Request Headers ---------- */
 
 export function getAiRequestHeaders(
   base?: Record<string, string>
 ): Record<string, string> {
   const headers: Record<string, string> = { ...(base ?? {}) };
-  const oauth = getSavedOAuthSession();
-  const clientKey = getSavedClientGeminiKey();
-  const model = getSavedGeminiModel();
+  const active = getSavedActiveProvider();
 
-  if (oauth?.accessToken) {
-    headers["x-gemini-oauth-token"] = oauth.accessToken;
-  } else if (clientKey) {
-    headers["x-gemini-api-key"] = clientKey;
+  if (active === "local") {
+    headers["x-ai-provider"] = "local";
+    return headers;
   }
 
-  if (model) {
-    headers["x-gemini-model"] = model;
+  if (active === "claude") {
+    const claudeKey = getSavedClientClaudeKey();
+    headers["x-ai-provider"] = "claude";
+    if (claudeKey) headers["x-claude-api-key"] = claudeKey;
+    headers["x-ai-model"] = getSavedClaudeModel();
+    return headers;
+  }
+
+  // Default to Gemini when active or fallback
+  const oauth = getSavedOAuthSession();
+  const geminiKey = getSavedClientGeminiKey();
+  if (active === "gemini" || oauth?.accessToken || geminiKey) {
+    headers["x-ai-provider"] = "gemini";
+    if (oauth?.accessToken) {
+      headers["x-gemini-oauth-token"] = oauth.accessToken;
+    } else if (geminiKey) {
+      headers["x-gemini-api-key"] = geminiKey;
+    }
+    headers["x-ai-model"] = getSavedGeminiModel();
+    headers["x-gemini-model"] = getSavedGeminiModel();
   }
 
   return headers;

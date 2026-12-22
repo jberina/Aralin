@@ -6,8 +6,10 @@ import {
   consumeLessonQuotaAndIssueToken,
 } from "@/lib/security/rate-limit";
 import {
-  extractGeminiCredentialsFromHeaders,
-  isAiProviderConfigured,
+  DEFAULT_CLAUDE_MODEL,
+  DEFAULT_GEMINI_MODEL,
+  extractCloudCredentialsFromHeaders,
+  isCloudCredentialsValid,
   sanitizeModelId,
 } from "@/lib/ai/provider";
 import type { SourceType } from "@/lib/db/types";
@@ -17,15 +19,18 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   try {
-    const creds = extractGeminiCredentialsFromHeaders(request.headers);
-    const hasUserAccount = Boolean(creds.apiKey || creds.oauthToken);
+    const { requestedProvider, cloud } = extractCloudCredentialsFromHeaders(
+      request.headers
+    );
 
-    if (!hasUserAccount && !isAiProviderConfigured(creds)) {
+    if (requestedProvider !== "local" && !isCloudCredentialsValid(cloud)) {
       return NextResponse.json(
         {
           error:
-            "Sign in with your Gemini account before generating a new lesson.",
-          code: "GEMINI_AUTH_REQUIRED",
+            requestedProvider === "claude"
+              ? "Connect your Claude account before creating a lesson with Claude."
+              : "Connect your Gemini account, Claude account, or switch to Local AI before creating a lesson.",
+          code: "AI_AUTH_REQUIRED",
         },
         { status: 401 }
       );
@@ -81,18 +86,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Local AI runs completely on the user's device/Ollama — no cloud quota consumed
+    if (requestedProvider === "local") {
+      return NextResponse.json({
+        title: customTitle || chunked.suggestedTitle,
+        sourceType,
+        chunks: chunked.chunks,
+        wordCount: chunked.wordCount,
+        truncated: chunked.truncated,
+        provider: "local",
+      });
+    }
+
     const quotaCheck = await consumeLessonQuotaAndIssueToken(request);
     if (!quotaCheck.allowed) {
       return NextResponse.json(
         {
           error:
-            "You have reached today's lesson limit. You can keep studying existing lessons or return after midnight UTC.",
+            "You have reached today's cloud lesson limit. Switch to Local AI or try again after midnight UTC.",
           code: "QUOTA_EXCEEDED",
           quota: quotaCheck.quota,
         },
         { status: 429 }
       );
     }
+
+    const fallbackModel =
+      cloud.provider === "claude" ? DEFAULT_CLAUDE_MODEL : DEFAULT_GEMINI_MODEL;
 
     const response = NextResponse.json({
       title: customTitle || chunked.suggestedTitle,
@@ -102,7 +122,8 @@ export async function POST(request: NextRequest) {
       truncated: chunked.truncated,
       generationToken: quotaCheck.generationToken,
       quota: quotaCheck.quota,
-      model: sanitizeModelId(creds.model),
+      provider: cloud.provider,
+      model: sanitizeModelId(cloud.model, fallbackModel),
     });
 
     attachQuotaCookie(response, quotaCheck.cookieValue, quotaCheck.ttlSeconds);

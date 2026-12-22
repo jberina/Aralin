@@ -1,4 +1,3 @@
-import { SAMPLE_LESSON_BUNDLES } from "@/data/sample-lessons";
 import { getAralinDb } from "./indexeddb";
 import type {
   Flashcard,
@@ -8,47 +7,43 @@ import type {
   QuizQuestion,
   ReviewLogEntry,
   UserPreferences,
-  WorkspaceBackupPayload,
 } from "./types";
 import {
   scheduleFlashcardReview,
   type StudyRating,
 } from "@/lib/fsrs/scheduler";
 
-const SEED_MARKER_KEY = "aralin-samples-seeded-v1";
+const LEGACY_SAMPLE_IDS = [
+  "sample-cell-biology-en",
+  "sample-philippine-history-fil",
+];
+const CLEANUP_MARKER_KEY = "aralin-samples-removed-v2";
 
 /**
- * Ensures preloaded zero-API-cost sample lessons exist in IndexedDB on first visit.
- * Users who explicitly delete a sample lesson won't have it force-recreated unless
- * they restore sample lessons or reset local data.
+ * One-time cleanup removing legacy preloaded sample lessons from existing browsers.
  */
-export async function ensureSampleLessonsSeeded(force = false): Promise<void> {
+export async function purgeLegacySampleLessons(): Promise<void> {
   if (typeof window === "undefined") return;
+  if (window.localStorage.getItem(CLEANUP_MARKER_KEY) === "true") return;
+
   const db = getAralinDb();
-
-  const alreadySeeded = window.localStorage.getItem(SEED_MARKER_KEY) === "true";
-  const existingCount = await db.lessons.count();
-
-  if (!force && alreadySeeded && existingCount > 0) {
-    return;
-  }
-
   await db.transaction(
     "rw",
-    [db.lessons, db.flashcards, db.quizQuestions],
+    [db.lessons, db.flashcards, db.quizQuestions, db.quizAttempts, db.reviewLogs],
     async () => {
-      for (const bundle of SAMPLE_LESSON_BUNDLES) {
-        const exists = await db.lessons.get(bundle.lesson.id);
-        if (!exists || force) {
-          await db.lessons.put(bundle.lesson);
-          await db.flashcards.bulkPut(bundle.flashcards);
-          await db.quizQuestions.bulkPut(bundle.quizQuestions);
+      for (const sampleId of LEGACY_SAMPLE_IDS) {
+        const found = await db.lessons.get(sampleId);
+        if (found) {
+          await db.lessons.delete(sampleId);
+          await db.flashcards.where("lessonId").equals(sampleId).delete();
+          await db.quizQuestions.where("lessonId").equals(sampleId).delete();
+          await db.quizAttempts.where("lessonId").equals(sampleId).delete();
+          await db.reviewLogs.where("lessonId").equals(sampleId).delete();
         }
       }
     }
   );
-
-  window.localStorage.setItem(SEED_MARKER_KEY, "true");
+  window.localStorage.setItem(CLEANUP_MARKER_KEY, "true");
 }
 
 export async function saveFullLessonBundle(params: {
@@ -78,6 +73,7 @@ export async function getLessonBundle(lessonId: string): Promise<{
   quizQuestions: QuizQuestion[];
   quizAttempts: QuizAttempt[];
 }> {
+  await purgeLegacySampleLessons();
   const db = getAralinDb();
   const [lesson, flashcards, quizQuestions, quizAttempts] = await Promise.all([
     db.lessons.get(lessonId),
@@ -89,6 +85,12 @@ export async function getLessonBundle(lessonId: string): Promise<{
   return { lesson, flashcards, quizQuestions, quizAttempts };
 }
 
+export async function listAllLessons(): Promise<Lesson[]> {
+  await purgeLegacySampleLessons();
+  const db = getAralinDb();
+  return db.lessons.orderBy("updatedAt").reverse().toArray();
+}
+
 export async function listLessonsWithStats(): Promise<
   Array<{
     lesson: Lesson;
@@ -97,7 +99,7 @@ export async function listLessonsWithStats(): Promise<
     attemptCount: number;
   }>
 > {
-  await ensureSampleLessonsSeeded();
+  await purgeLegacySampleLessons();
   const db = getAralinDb();
   const [lessons, allCards, allQuestions, allAttempts] = await Promise.all([
     db.lessons.orderBy("updatedAt").reverse().toArray(),
@@ -153,11 +155,15 @@ export async function recordFlashcardReview(
     reviewedAt: now.toISOString(),
   };
 
-  await db.transaction("rw", [db.flashcards, db.reviewLogs, db.lessons], async () => {
-    await db.flashcards.put(updatedCard);
-    await db.reviewLogs.put(log);
-    await db.lessons.update(card.lessonId, { updatedAt: now.toISOString() });
-  });
+  await db.transaction(
+    "rw",
+    [db.flashcards, db.reviewLogs, db.lessons],
+    async () => {
+      await db.flashcards.put(updatedCard);
+      await db.reviewLogs.put(log);
+      await db.lessons.update(card.lessonId, { updatedAt: now.toISOString() });
+    }
+  );
 
   return { updatedCard, log };
 }
@@ -225,86 +231,7 @@ export async function getDefaultLanguage(): Promise<LanguageCode> {
   }
 }
 
-export async function exportWorkspaceBackup(): Promise<WorkspaceBackupPayload> {
-  const db = getAralinDb();
-  const [
-    lessons,
-    flashcards,
-    quizQuestions,
-    quizAttempts,
-    reviewLogs,
-    preferences,
-  ] = await Promise.all([
-    db.lessons.toArray(),
-    db.flashcards.toArray(),
-    db.quizQuestions.toArray(),
-    db.quizAttempts.toArray(),
-    db.reviewLogs.toArray(),
-    db.preferences.get("preferences"),
-  ]);
-
-  return {
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    lessons,
-    flashcards,
-    quizQuestions,
-    quizAttempts,
-    reviewLogs,
-    preferences,
-  };
-}
-
-export async function importWorkspaceBackup(
-  payload: WorkspaceBackupPayload,
-  mode: "merge" | "replace" = "merge"
-): Promise<{ lessonCount: number; cardCount: number }> {
-  if (!payload || payload.version !== 1 || !Array.isArray(payload.lessons)) {
-    throw new Error("Invalid Aralin backup file format.");
-  }
-
-  const db = getAralinDb();
-  await db.transaction(
-    "rw",
-    [
-      db.lessons,
-      db.flashcards,
-      db.quizQuestions,
-      db.quizAttempts,
-      db.reviewLogs,
-      db.preferences,
-    ],
-    async () => {
-      if (mode === "replace") {
-        await Promise.all([
-          db.lessons.clear(),
-          db.flashcards.clear(),
-          db.quizQuestions.clear(),
-          db.quizAttempts.clear(),
-          db.reviewLogs.clear(),
-        ]);
-      }
-
-      if (payload.lessons.length > 0) await db.lessons.bulkPut(payload.lessons);
-      if (payload.flashcards?.length > 0)
-        await db.flashcards.bulkPut(payload.flashcards);
-      if (payload.quizQuestions?.length > 0)
-        await db.quizQuestions.bulkPut(payload.quizQuestions);
-      if (payload.quizAttempts?.length > 0)
-        await db.quizAttempts.bulkPut(payload.quizAttempts);
-      if (payload.reviewLogs?.length > 0)
-        await db.reviewLogs.bulkPut(payload.reviewLogs);
-      if (payload.preferences) await db.preferences.put(payload.preferences);
-    }
-  );
-
-  return {
-    lessonCount: payload.lessons.length,
-    cardCount: payload.flashcards?.length ?? 0,
-  };
-}
-
-export async function clearAllLocalData(reseedSamples = true): Promise<void> {
+export async function clearAllLocalData(): Promise<void> {
   const db = getAralinDb();
   await db.transaction(
     "rw",
@@ -325,12 +252,4 @@ export async function clearAllLocalData(reseedSamples = true): Promise<void> {
       ]);
     }
   );
-
-  if (typeof window !== "undefined") {
-    window.localStorage.removeItem(SEED_MARKER_KEY);
-  }
-
-  if (reseedSamples) {
-    await ensureSampleLessonsSeeded(true);
-  }
 }

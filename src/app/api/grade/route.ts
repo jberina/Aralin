@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { languageCodeSchema, sourceChunkSchema } from "@/lib/ai/schemas";
 import { gradeShortAnswer } from "@/lib/ai/generate";
-import { extractGeminiCredentialsFromHeaders } from "@/lib/ai/provider";
+import { extractCloudCredentialsFromHeaders } from "@/lib/ai/provider";
 import { checkAndConsumeGradeQuota } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -14,7 +14,6 @@ const gradeRequestSchema = z.object({
   rubricPoints: z.array(z.string().min(2)).min(1).max(8),
   studentAnswer: z.string().min(4).max(4000),
   language: languageCodeSchema,
-  isSample: z.boolean().optional(),
   supportingChunks: z.array(sourceChunkSchema).max(6).optional(),
 });
 
@@ -29,13 +28,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!parsed.data.isSample) {
+    const { requestedProvider, cloud } = extractCloudCredentialsFromHeaders(
+      request.headers
+    );
+
+    if (requestedProvider !== "local") {
       const limitCheck = await checkAndConsumeGradeQuota(request);
       if (!limitCheck.allowed) {
         return NextResponse.json(
           {
             error:
-              "You have reached today's short-answer grading quota. Try again after midnight UTC.",
+              "You have reached today's cloud grading limit. Try again after midnight UTC.",
             resetAt: limitCheck.resetAt,
           },
           { status: 429 }
@@ -43,10 +46,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const creds = extractGeminiCredentialsFromHeaders(request.headers);
     const result = await gradeShortAnswer({
       ...parsed.data,
-      creds,
+      creds: requestedProvider === "local" ? undefined : cloud,
     });
     return NextResponse.json(result);
   } catch (err) {

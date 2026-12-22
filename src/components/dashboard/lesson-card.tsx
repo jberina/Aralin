@@ -50,16 +50,12 @@ export function LessonCard({
                 <Badge variant={lesson.language === "fil" ? "accent" : "default"}>
                   {lesson.language === "fil" ? "FIL" : "EN"}
                 </Badge>
-                {lesson.isSample ? (
-                  <Badge variant="success">Sample</Badge>
-                ) : (
-                  <Badge
-                    variant="outline"
-                    className="uppercase font-mono text-[10px]"
-                  >
-                    {lesson.sourceType}
-                  </Badge>
-                )}
+                <Badge
+                  variant="outline"
+                  className="uppercase font-mono text-[10px]"
+                >
+                  {lesson.sourceType}
+                </Badge>
                 {dueCount > 0 && (
                   <Badge variant="highlight" className="tabular-nums">
                     {dueCount} due

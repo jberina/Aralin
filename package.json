@@ -12,7 +12,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "latest",
     "@ai-sdk/google": "latest",
+    "@mlc-ai/web-llm": "^0.2.79",
     "@radix-ui/react-dialog": "^1.1.14",
     "@radix-ui/react-tabs": "^1.1.12",
     "ai": "latest",
@@ -27,6 +29,7 @@
     "react-dom": "^19.1.0",
     "react-markdown": "^10.1.0",
     "tailwind-merge": "^3.3.0",
+    "three": "^0.176.0",
     "ts-fsrs": "^5.1.1",
     "unpdf": "^1.1.0",
     "zod": "^3.25.0"
@@ -36,6 +39,7 @@
     "@types/node": "^22.15.21",
     "@types/react": "^19.1.5",
     "@types/react-dom": "^19.1.5",
+    "@types/three": "^0.176.0",
     "eslint": "^9.27.0",
     "eslint-config-next": "^15.3.3",
     "tailwindcss": "^4.1.7",

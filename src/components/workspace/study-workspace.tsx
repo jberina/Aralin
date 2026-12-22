@@ -22,7 +22,7 @@ import type {
   QuizAttempt,
   QuizQuestion,
 } from "@/lib/db/types";
-import { ensureSampleLessonsSeeded, getLessonBundle } from "@/lib/db/repository";
+import { getLessonBundle } from "@/lib/db/repository";
 import { downloadSummaryPdf } from "@/lib/export/summary-pdf";
 import { isCardDue } from "@/lib/fsrs/scheduler";
 import { AnimatedTabs } from "@/components/motion/animated-tabs";
@@ -64,7 +64,6 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
     async function load() {
       setLoading(true);
       try {
-        await ensureSampleLessonsSeeded();
         const bundle = await getLessonBundle(lessonId);
         if (!active) return;
         setLesson(bundle.lesson ?? null);
@@ -168,9 +167,6 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
             <Badge variant={lesson.language === "fil" ? "accent" : "default"}>
               {lesson.language === "fil" ? "Filipino (FIL)" : "English (EN)"}
             </Badge>
-            {lesson.isSample && (
-              <Badge variant="success">Sample lesson</Badge>
-            )}
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-ink truncate">
             {lesson.title}
@@ -310,7 +306,6 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
                   <QuizView
                     lessonId={lesson.id}
                     language={lesson.language}
-                    isSample={lesson.isSample}
                     chunks={lesson.rawChunks}
                     questions={quizQuestions}
                     attempts={quizAttempts}

@@ -1,3 +1,4 @@
+import type { jsPDF as JsPdfType } from "jspdf";
 import type { Lesson } from "@/lib/db/types";
 
 /**
@@ -33,35 +34,26 @@ export function slugifyFilename(title: string): string {
   return `aralin-${slug || "lesson"}-summary.pdf`;
 }
 
-/**
- * Generates and downloads an editorial A4 PDF summary report 100% client-side.
- * Dynamically imports jsPDF on click to keep the initial bundle lean.
- */
-export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
-  if (!lesson.summary) {
-    throw new Error("This lesson does not have a summary to export yet.");
-  }
+// Shared editorial palette (RGB)
+const TERRACOTTA: [number, number, number] = [184, 74, 39];
+const INK: [number, number, number] = [28, 25, 23];
+const MUTED: [number, number, number] = [92, 88, 79];
+const PAPER_TINT: [number, number, number] = [247, 243, 235];
+const TAKEAWAY_TINT: [number, number, number] = [251, 240, 217];
+const BORDER_WARM: [number, number, number] = [225, 219, 206];
 
-  const { jsPDF } = await import("jspdf");
-  const doc = new jsPDF({
-    orientation: "portrait",
-    unit: "mm",
-    format: "a4",
-  });
+function renderLessonSummarySection(
+  doc: JsPdfType,
+  lesson: Lesson,
+  options?: { topicIndex?: number; totalTopics?: number }
+): void {
+  if (!lesson.summary) return;
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const marginX = 18;
   const contentWidth = pageWidth - marginX * 2;
   const bottomLimit = pageHeight - 20;
-
-  // Editorial palette (RGB)
-  const TERRACOTTA: [number, number, number] = [184, 74, 39];
-  const INK: [number, number, number] = [28, 27, 24];
-  const MUTED: [number, number, number] = [92, 88, 79];
-  const PAPER_TINT: [number, number, number] = [247, 243, 235];
-  const TAKEAWAY_TINT: [number, number, number] = [251, 240, 217];
-  const BORDER_WARM: [number, number, number] = [225, 219, 206];
 
   let y = 0;
 
@@ -81,9 +73,14 @@ export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
   doc.setTextColor(...TERRACOTTA);
-  doc.text("ARALIN STUDY SUMMARY", marginX, y);
+  const topLeftLabel =
+    options?.topicIndex !== undefined && options?.totalTopics !== undefined
+      ? `TOPIC ${options.topicIndex} OF ${options.totalTopics}  |  ARALIN STUDY SUMMARY`
+      : "ARALIN STUDY SUMMARY";
+  doc.text(topLeftLabel, marginX, y);
 
-  const langLabel = lesson.language === "fil" ? "FILIPINO (FIL)" : "ENGLISH (EN)";
+  const langLabel =
+    lesson.language === "fil" ? "FILIPINO (FIL)" : "ENGLISH (EN)";
   const dateLabel = new Date(lesson.createdAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -102,7 +99,10 @@ export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
   doc.setFont("times", "bold");
   doc.setFontSize(22);
   doc.setTextColor(...INK);
-  const titleLines = doc.splitTextToSize(sanitizePdfText(lesson.title), contentWidth);
+  const titleLines = doc.splitTextToSize(
+    sanitizePdfText(lesson.title),
+    contentWidth
+  );
   doc.text(titleLines, marginX, y);
   y += titleLines.length * 8.5 + 3;
 
@@ -113,7 +113,8 @@ export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
   y += 7;
 
   // Tinted Overview (TL;DR) box
-  const tldrTitle = lesson.language === "fil" ? "Buod (Overview)" : "Overview (TL;DR)";
+  const tldrTitle =
+    lesson.language === "fil" ? "Buod (Overview)" : "Overview (TL;DR)";
   const tldrText = sanitizePdfText(lesson.summary.tldr);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
@@ -138,7 +139,9 @@ export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
 
   // Key Sections
   const sectionsHeader =
-    lesson.language === "fil" ? "Mga Pangunahing Paksa" : "Key Concepts & Breakdown";
+    lesson.language === "fil"
+      ? "Mga Pangunahing Paksa"
+      : "Main Concepts & Breakdown";
   ensureSpace(14);
   doc.setFont("times", "bold");
   doc.setFontSize(14);
@@ -164,9 +167,7 @@ export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
 
     for (const bullet of section.bullets) {
       const citationTag =
-        bullet.sourceIds.length > 0
-          ? ` [${bullet.sourceIds.join(", ")}]`
-          : "";
+        bullet.sourceIds.length > 0 ? ` [${bullet.sourceIds.join(", ")}]` : "";
       const fullLine = sanitizePdfText(`${bullet.text}${citationTag}`);
       const wrapped = doc.splitTextToSize(fullLine, contentWidth - 6);
       ensureSpace(wrapped.length * 4.8 + 2.5);
@@ -180,13 +181,13 @@ export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
     y += 3.5;
   }
 
-  // Key Terms / Definitions table
+  // Terms & Definitions table
   if (lesson.summary.definitions.length > 0) {
     ensureSpace(22);
     const defHeader =
       lesson.language === "fil"
         ? "Mga Susing Termino at Kahulugan"
-        : "Key Terms & Definitions";
+        : "Terms & Definitions";
     doc.setFont("times", "bold");
     doc.setFontSize(14);
     doc.setTextColor(...INK);
@@ -231,12 +232,12 @@ export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
     y += 8;
   }
 
-  // Exam Takeaways callout
+  // Exam Notes callout
   if (lesson.summary.examTakeaways.length > 0) {
     const takeawayHeading =
       lesson.language === "fil"
         ? "Mahahalagang Paalala sa Pagsusulit"
-        : "High-Yield Exam Takeaways";
+        : "Exam Notes";
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.8);
@@ -269,7 +270,6 @@ export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
         doc.text(lines, marginX + 5, innerY);
         innerY += lines.length * 4.8 + 2;
       }
-      y += boxHeight + 6;
     } else {
       doc.setFont("times", "bold");
       doc.setFontSize(14);
@@ -286,9 +286,14 @@ export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
       }
     }
   }
+}
 
-  // Running footer across every page: "Aralin · Page X of Y"
+function addRunningFooters(doc: JsPdfType): void {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 18;
   const pageCount = doc.getNumberOfPages();
+
   for (let p = 1; p <= pageCount; p++) {
     doc.setPage(p);
     doc.setDrawColor(...BORDER_WARM);
@@ -299,7 +304,7 @@ export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
     doc.setFontSize(8.5);
     doc.setTextColor(...MUTED);
     doc.text(
-      sanitizePdfText(`Aralin - Understand fast. Retain longer.`),
+      sanitizePdfText("Aralin - Understand fast. Retain longer."),
       marginX,
       pageHeight - 9.5
     );
@@ -307,6 +312,165 @@ export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
       align: "right",
     });
   }
+}
 
+/**
+ * Generates and downloads a single lesson's editorial A4 PDF summary report.
+ */
+export async function downloadSummaryPdf(lesson: Lesson): Promise<void> {
+  if (!lesson.summary) {
+    throw new Error("This lesson does not have a summary to export yet.");
+  }
+
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+  });
+
+  renderLessonSummarySection(doc, lesson);
+  addRunningFooters(doc);
   doc.save(slugifyFilename(lesson.title));
+}
+
+/**
+ * Compiles ALL saved lesson summaries into one multi-topic A4 Study Book PDF
+ * complete with editorial cover header, Table of Contents with page numbers,
+ * and every topic's full summary, sections, definitions, and exam notes.
+ */
+export async function downloadAllSummariesPdf(
+  lessons: Lesson[]
+): Promise<{ topicCount: number; pageCount: number }> {
+  const validLessons = lessons.filter((l) => l.summary !== null);
+  if (validLessons.length === 0) {
+    throw new Error(
+      "Create at least one lesson with a summary before exporting the study PDF."
+    );
+  }
+
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 18;
+  const contentWidth = pageWidth - marginX * 2;
+
+  // Reserve page 1 for Cover + Table of Contents (or multiple TOC pages if > 16 lessons)
+  const tocPageCount = Math.max(1, Math.ceil(validLessons.length / 18));
+  for (let p = 1; p < tocPageCount; p++) {
+    doc.addPage();
+  }
+
+  // Render every topic starting on a fresh page and record its exact starting page number
+  const tocEntries: Array<{
+    title: string;
+    language: string;
+    sectionsCount: number;
+    pageNumber: number;
+  }> = [];
+
+  validLessons.forEach((lesson, idx) => {
+    doc.addPage();
+    const startPage = doc.getNumberOfPages();
+    tocEntries.push({
+      title: lesson.title,
+      language: lesson.language === "fil" ? "FIL" : "EN",
+      sectionsCount: lesson.summary?.sections.length ?? 0,
+      pageNumber: startPage,
+    });
+    renderLessonSummarySection(doc, lesson, {
+      topicIndex: idx + 1,
+      totalTopics: validLessons.length,
+    });
+  });
+
+  // Back-fill Cover + Table of Contents on pages 1..tocPageCount
+  doc.setPage(1);
+  doc.setFillColor(...TERRACOTTA);
+  doc.rect(0, 0, pageWidth, 5, "F");
+
+  let y = 24;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...TERRACOTTA);
+  doc.text("ARALIN STUDY COMPENDIUM", marginX, y);
+
+  y += 12;
+  doc.setFont("times", "bold");
+  doc.setFontSize(28);
+  doc.setTextColor(...INK);
+  doc.text("All Topic Summaries", marginX, y);
+
+  y += 8;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10.5);
+  doc.setTextColor(...MUTED);
+  const dateText = new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+  doc.text(
+    sanitizePdfText(
+      `${validLessons.length} topic${validLessons.length === 1 ? "" : "s"} compiled  |  Exported ${dateText}`
+    ),
+    marginX,
+    y
+  );
+
+  y += 8;
+  doc.setDrawColor(...BORDER_WARM);
+  doc.setLineWidth(0.4);
+  doc.line(marginX, y, pageWidth - marginX, y);
+
+  y += 12;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.setTextColor(...TERRACOTTA);
+  doc.text("TABLE OF CONTENTS", marginX, y);
+  y += 8;
+
+  let currentTocPage = 1;
+  tocEntries.forEach((entry, idx) => {
+    if (y > 266 && currentTocPage < tocPageCount) {
+      currentTocPage += 1;
+      doc.setPage(currentTocPage);
+      y = 24;
+    }
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10.5);
+    doc.setTextColor(...INK);
+    const numPrefix = `${String(idx + 1).padStart(2, "0")}. `;
+    const titleSafe = sanitizePdfText(`${numPrefix}${entry.title}`);
+    const truncatedTitle =
+      titleSafe.length > 62 ? `${titleSafe.slice(0, 59)}...` : titleSafe;
+    doc.text(truncatedTitle, marginX, y);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(...MUTED);
+    const rightMeta = `${entry.language}  |  p. ${entry.pageNumber}`;
+    doc.text(rightMeta, pageWidth - marginX, y, { align: "right" });
+
+    doc.setDrawColor(236, 232, 222);
+    doc.setLineWidth(0.2);
+    doc.line(marginX, y + 3, marginX + contentWidth, y + 3);
+    y += 10.5;
+  });
+
+  addRunningFooters(doc);
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  doc.save(`aralin-all-summaries-${stamp}.pdf`);
+
+  return {
+    topicCount: validLessons.length,
+    pageCount: doc.getNumberOfPages(),
+  };
 }

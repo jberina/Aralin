@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, BookOpen, Keyboard, RotateCw, X } from "lucide-react";
 import type { Flashcard, Lesson } from "@/lib/db/types";
 import {
-  ensureSampleLessonsSeeded,
   getLessonBundle,
   recordFlashcardReview,
 } from "@/lib/db/repository";
@@ -49,7 +48,6 @@ export function ReviewSession({ lessonId }: ReviewSessionProps) {
     async (practiceAll = false) => {
       setLoading(true);
       try {
-        await ensureSampleLessonsSeeded();
         const bundle = await getLessonBundle(lessonId);
         setLesson(bundle.lesson ?? null);
         setAllCards(bundle.flashcards);

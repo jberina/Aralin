@@ -2,8 +2,8 @@ import { generateText, Output } from "ai";
 import type { z } from "zod";
 import {
   getStudyModel,
-  isAiProviderConfigured,
-  type GeminiAuthCredentials,
+  isCloudCredentialsValid,
+  type CloudAuthCredentials,
 } from "./provider";
 import {
   buildFlashcardsPrompt,
@@ -32,18 +32,16 @@ export class AiConfigurationError extends Error {
   }
 }
 
-function assertGeminiConnected(creds?: GeminiAuthCredentials): void {
-  if (!isAiProviderConfigured(creds)) {
+function assertCloudConnected(creds: CloudAuthCredentials): void {
+  if (!isCloudCredentialsValid(creds)) {
     throw new AiConfigurationError(
-      "Sign in to your Gemini account to generate lessons with your chosen model."
+      creds.provider === "claude"
+        ? "Sign in to your Claude account to generate lessons with Claude."
+        : "Sign in to your Gemini account to generate lessons with Gemini."
     );
   }
 }
 
-/**
- * Strips any hallucinated chunk IDs not present in rawChunks,
- * guaranteeing every citation resolves to a real passage.
- */
 export function sanitizeSourceIds(
   sourceIds: string[],
   validIds: Set<string>,
@@ -59,7 +57,7 @@ export function sanitizeSourceIds(
   return unique.length > 0 ? unique : [fallbackId];
 }
 
-function extractJsonBlock(rawText: string): unknown {
+export function extractJsonBlock(rawText: string): unknown {
   const trimmed = rawText.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenced ? fenced[1].trim() : trimmed;
@@ -73,14 +71,10 @@ function extractJsonBlock(rawText: string): unknown {
 }
 
 /**
- * Universal structured output runner:
- * 1. Tries native structured Output.object() (supported by Gemini 2.0 / 2.5 / 3 models).
- * 2. If a user chooses an older, experimental, or Gemma model that rejects responseSchema
- *    or developer system instructions, automatically retries via plain text JSON extraction
- *    and validates against the exact same Zod schema so ALL possible Gemini models work.
+ * Universal structured output runner across ALL Gemini and Claude models.
  */
 async function generateValidatedObject<TSchema extends z.ZodTypeAny>(params: {
-  creds?: GeminiAuthCredentials;
+  creds: CloudAuthCredentials;
   schema: TSchema;
   system: string;
   prompt: string;
@@ -102,9 +96,8 @@ async function generateValidatedObject<TSchema extends z.ZodTypeAny>(params: {
     }
   } catch (primaryErr) {
     const msg = primaryErr instanceof Error ? primaryErr.message : "";
-    // Rethrow genuine auth/quota/not-found errors immediately so user gets clear feedback
     if (
-      /(api key|unauthorized|invalid_argument.*key|permission_denied|401|403|404|not found|quota|429)/i.test(
+      /(api key|x-api-key|unauthorized|authentication|permission_denied|401|403|404|not found|quota|429|credit balance)/i.test(
         msg
       ) &&
       !/(json|schema|system instruction|developer instruction|response_mime_type)/i.test(
@@ -115,7 +108,6 @@ async function generateValidatedObject<TSchema extends z.ZodTypeAny>(params: {
     }
   }
 
-  // Universal fallback for models without native responseSchema / systemInstruction (e.g., Gemma)
   const combinedPrompt = [
     params.system,
     "",
@@ -139,10 +131,10 @@ async function generateValidatedObject<TSchema extends z.ZodTypeAny>(params: {
 export async function generateLessonSummary(
   chunks: SourceChunk[],
   language: LanguageCode,
-  title?: string,
-  creds?: GeminiAuthCredentials
+  title: string | undefined,
+  creds: CloudAuthCredentials
 ): Promise<LessonSummary> {
-  assertGeminiConnected(creds);
+  assertCloudConnected(creds);
   const validIds = new Set(chunks.map((c) => c.id));
   const fallbackId = chunks[0]?.id ?? "s1";
   const { system, prompt } = buildSummaryPrompt(chunks, language, title);
@@ -181,10 +173,10 @@ export async function generateLessonSummary(
 export async function generateLessonFlashcards(
   chunks: SourceChunk[],
   language: LanguageCode,
-  title?: string,
-  creds?: GeminiAuthCredentials
+  title: string | undefined,
+  creds: CloudAuthCredentials
 ): Promise<Array<{ front: string; back: string; sourceIds: string[] }>> {
-  assertGeminiConnected(creds);
+  assertCloudConnected(creds);
   const validIds = new Set(chunks.map((c) => c.id));
   const fallbackId = chunks[0]?.id ?? "s1";
   const { system, prompt } = buildFlashcardsPrompt(chunks, language, title);
@@ -210,10 +202,10 @@ export async function generateLessonQuiz(
   chunks: SourceChunk[],
   language: LanguageCode,
   lessonId: string,
-  title?: string,
-  creds?: GeminiAuthCredentials
+  title: string | undefined,
+  creds: CloudAuthCredentials
 ): Promise<QuizQuestion[]> {
-  assertGeminiConnected(creds);
+  assertCloudConnected(creds);
   const validIds = new Set(chunks.map((c) => c.id));
   const fallbackId = chunks[0]?.id ?? "s1";
   const { system, prompt } = buildQuizPrompt(chunks, language, title);
@@ -350,11 +342,10 @@ export async function gradeShortAnswer(params: {
   rubricPoints: string[];
   studentAnswer: string;
   language: LanguageCode;
-  isSample?: boolean;
   supportingChunks?: SourceChunk[];
-  creds?: GeminiAuthCredentials;
+  creds?: CloudAuthCredentials;
 }): Promise<GradeResult> {
-  if (params.isSample || !isAiProviderConfigured(params.creds)) {
+  if (!params.creds || !isCloudCredentialsValid(params.creds)) {
     return gradeShortAnswerLocally({
       rubricPoints: params.rubricPoints,
       studentAnswer: params.studentAnswer,

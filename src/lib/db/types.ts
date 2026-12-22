@@ -1,6 +1,6 @@
 export type LanguageCode = "en" | "fil";
 
-export type SourceType = "paste" | "pdf" | "txt" | "md" | "sample";
+export type SourceType = "paste" | "pdf" | "txt" | "md";
 
 export interface SourceChunk {
   id: string; // Deterministic: "s1", "s2", ...
@@ -43,7 +43,7 @@ export interface Flashcard {
   front: string;
   back: string;
   sourceIds: string[];
-  // FSRS scheduling state (mirrors ts-fsrs Card fields)
+  // Spaced repetition scheduling state (mirrors ts-fsrs Card fields)
   due: string; // ISO timestamp
   stability: number;
   difficulty: number;
@@ -103,13 +103,12 @@ export interface ReviewLogEntry {
 
 export interface Lesson {
   id: string;
-  ownerId: string | null; // null while guest/local-only
+  ownerId: string | null;
   title: string;
   language: LanguageCode;
   sourceType: SourceType;
   rawChunks: SourceChunk[];
   summary: LessonSummary | null;
-  isSample?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -119,21 +118,4 @@ export interface UserPreferences {
   defaultLanguage: LanguageCode;
   theme: "light" | "dark" | "system";
   updatedAt: string;
-}
-
-export interface SampleLessonBundle {
-  lesson: Lesson;
-  flashcards: Flashcard[];
-  quizQuestions: QuizQuestion[];
-}
-
-export interface WorkspaceBackupPayload {
-  version: 1;
-  exportedAt: string;
-  lessons: Lesson[];
-  flashcards: Flashcard[];
-  quizQuestions: QuizQuestion[];
-  quizAttempts: QuizAttempt[];
-  reviewLogs: ReviewLogEntry[];
-  preferences?: UserPreferences;
 }

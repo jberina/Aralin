@@ -20,6 +20,8 @@ import type {
 } from "@/lib/db/types";
 import { saveQuizAttempt } from "@/lib/db/repository";
 import { getAiRequestHeaders } from "@/lib/ai/client-key";
+import { gradeLocalShortAnswer } from "@/lib/ai/local-ai";
+import { useAiAccount } from "@/components/auth/gemini-account-provider";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CitationPill } from "./citation-pill";
@@ -28,7 +30,6 @@ import { useToast } from "@/components/ui/toast";
 interface QuizViewProps {
   lessonId: string;
   language: LanguageCode;
-  isSample?: boolean;
   chunks: SourceChunk[];
   questions: QuizQuestion[];
   attempts: QuizAttempt[];
@@ -40,7 +41,6 @@ interface QuizViewProps {
 export function QuizView({
   lessonId,
   language,
-  isSample,
   chunks,
   questions,
   attempts,
@@ -49,6 +49,7 @@ export function QuizView({
   onAttemptSaved,
 }: QuizViewProps) {
   const { toast } = useToast();
+  const { activeProvider, localConfig } = useAiAccount();
   const [selectedMcq, setSelectedMcq] = useState<Record<string, number>>({});
   const [shortAnswers, setShortAnswers] = useState<Record<string, string>>({});
   const [gradingId, setGradingId] = useState<string | null>(null);
@@ -140,26 +141,39 @@ export function QuizView({
       const supportingChunks = chunks.filter((c) =>
         question.sourceIds.includes(c.id)
       );
-      const res = await fetch("/api/grade", {
-        method: "POST",
-        headers: getAiRequestHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({
+
+      let result: GradeResult;
+      if (activeProvider === "local") {
+        result = await gradeLocalShortAnswer({
           questionPrompt: question.prompt,
           modelAnswer: question.modelAnswer ?? "",
           rubricPoints: question.rubricPoints ?? [],
           studentAnswer: answerText,
           language,
-          isSample: Boolean(isSample),
           supportingChunks,
-        }),
-      });
+          config: localConfig,
+        });
+      } else {
+        const res = await fetch("/api/grade", {
+          method: "POST",
+          headers: getAiRequestHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            questionPrompt: question.prompt,
+            modelAnswer: question.modelAnswer ?? "",
+            rubricPoints: question.rubricPoints ?? [],
+            studentAnswer: answerText,
+            language,
+            supportingChunks,
+          }),
+        });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Unable to grade response right now.");
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Unable to grade response right now.");
+        }
+        result = data as GradeResult;
       }
 
-      const result = data as GradeResult;
       setGradeResults((prev) => ({ ...prev, [question.id]: result }));
 
       const attempt: QuizAttempt = {
@@ -426,9 +440,8 @@ export function QuizView({
                 : "Short answer with rubric grading"}
             </h3>
             <p className="mt-1 text-xs text-ink-secondary">
-              {isSample
-                ? "Sample responses are graded locally against the rubric."
-                : "Write in your own words. Aralin checks your explanation against each point in the rubric."}
+              Write in your own words. Aralin checks your explanation against
+              each point in the rubric.
             </p>
           </div>
 

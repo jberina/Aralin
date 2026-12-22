@@ -2,13 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Plus, RotateCcw, Search } from "lucide-react";
+import { BookOpen, Download, Loader2, Plus, Search } from "lucide-react";
 import type { Flashcard, LanguageCode, Lesson } from "@/lib/db/types";
-import {
-  deleteLesson,
-  ensureSampleLessonsSeeded,
-  listLessonsWithStats,
-} from "@/lib/db/repository";
+import { deleteLesson, listLessonsWithStats } from "@/lib/db/repository";
+import { downloadAllSummariesPdf } from "@/lib/export/summary-pdf";
 import { computeMasteryPercent, isCardDue } from "@/lib/fsrs/scheduler";
 import { PageTransition } from "@/components/motion/page-transition";
 import { SegmentedControl } from "@/components/motion/segmented-control";
@@ -27,6 +24,7 @@ interface LessonRow {
 export default function DashboardPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [exportingAll, setExportingAll] = useState(false);
   const [rows, setRows] = useState<LessonRow[]>([]);
   const [query, setQuery] = useState("");
   const [langFilter, setLangFilter] = useState<"all" | LanguageCode>("all");
@@ -54,14 +52,27 @@ export default function DashboardPage() {
     });
   };
 
-  const handleRestoreSamples = async () => {
-    await ensureSampleLessonsSeeded(true);
-    await refresh();
-    toast({
-      title: "Sample lessons restored",
-      description: "Both English and Filipino sample lessons are back in your library.",
-      tone: "success",
-    });
+  const handleExportAllPdf = async () => {
+    setExportingAll(true);
+    try {
+      const result = await downloadAllSummariesPdf(rows.map((r) => r.lesson));
+      toast({
+        title: "All-topics summary PDF downloaded",
+        description: `Compiled ${result.topicCount} topic${result.topicCount === 1 ? "" : "s"} (${result.pageCount} pages).`,
+        tone: "success",
+      });
+    } catch (err) {
+      toast({
+        title: "PDF export failed",
+        description:
+          err instanceof Error
+            ? err.message
+            : "Could not compile summaries PDF.",
+        tone: "error",
+      });
+    } finally {
+      setExportingAll(false);
+    }
   };
 
   const overview = useMemo(() => {
@@ -101,6 +112,8 @@ export default function DashboardPage() {
     });
   }, [rows, query, langFilter]);
 
+  const hasSummaries = rows.some((r) => r.lesson.summary !== null);
+
   return (
     <PageTransition className="mx-auto max-w-6xl space-y-7 px-4 py-7 sm:px-6 sm:py-9">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -113,15 +126,32 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <Link href="/new">
-          <Button size="md">
-            <Plus className="h-4 w-4" />
-            <span>New lesson</span>
-          </Button>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {hasSummaries && (
+            <Button
+              variant="secondary"
+              size="md"
+              disabled={exportingAll}
+              onClick={() => void handleExportAllPdf()}
+            >
+              {exportingAll ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              <span>Export all summaries (PDF)</span>
+            </Button>
+          )}
+          <Link href="/new">
+            <Button size="md">
+              <Plus className="h-4 w-4" />
+              <span>New lesson</span>
+            </Button>
+          </Link>
+        </div>
       </div>
 
-      {!loading && (
+      {!loading && rows.length > 0 && (
         <DueBanner
           totalDue={overview.totalDue}
           totalCards={overview.totalCards}
@@ -131,33 +161,33 @@ export default function DashboardPage() {
         />
       )}
 
-      {/* Search & Language Filters */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search lessons..."
-            className="w-full rounded-xl border border-border bg-surface py-2.5 sm:py-2 pl-9 pr-3 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+      {rows.length > 0 && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search lessons..."
+              className="w-full rounded-xl border border-border bg-surface py-2.5 sm:py-2 pl-9 pr-3 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          <SegmentedControl
+            ariaLabel="Filter lessons by language"
+            layoutId="dashboard-lang-filter"
+            value={langFilter}
+            onChange={setLangFilter}
+            options={[
+              { value: "all", label: "All" },
+              { value: "en", label: "English" },
+              { value: "fil", label: "Filipino" },
+            ]}
           />
         </div>
+      )}
 
-        <SegmentedControl
-          ariaLabel="Filter lessons by language"
-          layoutId="dashboard-lang-filter"
-          value={langFilter}
-          onChange={setLangFilter}
-          options={[
-            { value: "all", label: "All" },
-            { value: "en", label: "English" },
-            { value: "fil", label: "Filipino" },
-          ]}
-        />
-      </div>
-
-      {/* Lessons Grid */}
       {loading ? (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((n) => (
@@ -168,35 +198,25 @@ export default function DashboardPage() {
           ))}
         </div>
       ) : filteredRows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-surface p-12 text-center">
-          <BookOpen className="mx-auto h-8 w-8 text-ink-muted" />
-          <h2 className="mt-3 font-display text-xl font-semibold text-ink">
+        <div className="rounded-2xl border border-dashed border-border bg-surface p-10 sm:p-14 text-center">
+          <BookOpen className="mx-auto h-8 w-8 text-accent" />
+          <h2 className="mt-3 font-display text-2xl font-semibold text-ink">
             {rows.length === 0
               ? "Your study library is empty"
               : "No matching lessons"}
           </h2>
-          <p className="mt-1 text-sm text-ink-secondary">
+          <p className="mx-auto mt-2 max-w-md text-sm text-ink-secondary leading-relaxed">
             {rows.length === 0
-              ? "Upload a PDF, Markdown file, or pasted notes, or reload the English and Filipino sample lessons."
+              ? "Upload a PDF, TXT, or Markdown handout, or paste lecture notes to create your first cited summary, flashcard deck, and quiz."
               : "Clear your search or switch the language filter."}
           </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-6 flex justify-center">
             <Link href="/new">
-              <Button size="sm">
+              <Button size="md">
                 <Plus className="h-4 w-4" />
-                <span>Create lesson</span>
+                <span>Create your first lesson</span>
               </Button>
             </Link>
-            {rows.length === 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleRestoreSamples()}
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span>Restore sample lessons</span>
-              </Button>
-            )}
           </div>
         </div>
       ) : (

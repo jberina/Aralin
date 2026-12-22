@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
   Clock,
+  Cpu,
   FileUp,
   KeyRound,
   Languages,
@@ -25,8 +25,12 @@ import { getDefaultLanguage, saveFullLessonBundle } from "@/lib/db/repository";
 import { createNewFlashcard } from "@/lib/fsrs/scheduler";
 import { countWords, MIN_WORD_COUNT } from "@/lib/ingest/chunker";
 import { getAiRequestHeaders } from "@/lib/ai/client-key";
-import { SAMPLE_LESSON_BUNDLES } from "@/data/sample-lessons";
-import { useGeminiAccount } from "@/components/auth/gemini-account-provider";
+import {
+  generateLocalFlashcards,
+  generateLocalQuiz,
+  generateLocalSummary,
+} from "@/lib/ai/local-ai";
+import { useAiAccount } from "@/components/auth/gemini-account-provider";
 import { Dropzone } from "@/components/ingest/dropzone";
 import { PasteEditor } from "@/components/ingest/paste-editor";
 import {
@@ -50,11 +54,14 @@ export default function NewLessonPage() {
   const { toast } = useToast();
   const {
     ready: authReady,
+    activeProvider,
     connected,
-    selectedModel,
-    models,
+    activeProviderLabel,
+    activeModelLabel,
+    localConfig,
     openConnectDialog,
-  } = useGeminiAccount();
+    activateLocalAi,
+  } = useAiAccount();
 
   const [mode, setMode] = useState<InputMode>("paste");
   const [title, setTitle] = useState("");
@@ -64,6 +71,7 @@ export default function NewLessonPage() {
 
   const [stage, setStage] = useState<PipelineStage>("idle");
   const [parsedChunkCount, setParsedChunkCount] = useState<number | undefined>();
+  const [statusNote, setStatusNote] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
 
@@ -78,10 +86,12 @@ export default function NewLessonPage() {
         if (data) setQuota(data);
       })
       .catch(() => {});
-  }, [connected, selectedModel]);
+  }, [connected, activeProvider, activeModelLabel]);
 
   const isRunning = stage !== "idle";
-  const quotaDepleted = quota !== null && quota.remaining === 0;
+  const isLocalMode = activeProvider === "local";
+  const quotaDepleted =
+    !isLocalMode && quota !== null && quota.remaining === 0;
 
   const canSubmit =
     connected &&
@@ -101,6 +111,7 @@ export default function NewLessonPage() {
 
     setErrorMessage(null);
     setParsedChunkCount(undefined);
+    setStatusNote(null);
     setStage("parsing");
 
     try {
@@ -148,74 +159,121 @@ export default function NewLessonPage() {
         title: string;
         sourceType: SourceType;
         chunks: SourceChunk[];
-        generationToken: string;
-        quota: QuotaResponse;
+        generationToken?: string;
+        quota?: QuotaResponse;
       };
 
-      setQuota((prev) => ({ ...(prev ?? {}), ...updatedQuota }));
-      window.dispatchEvent(new Event("aralin:quota-updated"));
+      if (updatedQuota) {
+        setQuota((prev) => ({ ...(prev ?? {}), ...updatedQuota }));
+        window.dispatchEvent(new Event("aralin:quota-updated"));
+      }
       setParsedChunkCount(chunks.length);
 
       const lessonId = `lesson-${crypto.randomUUID().slice(0, 12)}`;
-      const jsonHeaders = getAiRequestHeaders({
-        "Content-Type": "application/json",
-      });
 
-      setStage("summary");
-      const summaryRes = await fetch("/api/generate/summary", {
-        method: "POST",
-        headers: jsonHeaders,
-        body: JSON.stringify({
-          generationToken,
-          language,
-          title: resolvedTitle,
+      let summary: LessonSummary;
+      let rawCards: Array<{ front: string; back: string; sourceIds: string[] }>;
+      let quizQuestions: QuizQuestion[];
+
+      if (isLocalMode) {
+        const onProgress = (p: { progress: number; text: string }) => {
+          const pct = Math.round(p.progress * 100);
+          setStatusNote(
+            pct > 0 && pct < 100
+              ? `Loading local AI (${pct}%): ${p.text}`
+              : p.text
+          );
+        };
+
+        setStage("summary");
+        summary = await generateLocalSummary(
           chunks,
-        }),
-      });
-      const summaryData = await summaryRes.json();
-      if (!summaryRes.ok) {
-        throw new Error(summaryData.error || "Could not build the summary.");
-      }
-      const summary = summaryData.summary as LessonSummary;
-
-      setStage("flashcards");
-      const cardsRes = await fetch("/api/generate/flashcards", {
-        method: "POST",
-        headers: jsonHeaders,
-        body: JSON.stringify({
-          generationToken,
           language,
-          title: resolvedTitle,
-          chunks,
-        }),
-      });
-      const cardsData = await cardsRes.json();
-      if (!cardsRes.ok) {
-        throw new Error(cardsData.error || "Could not build the flashcards.");
-      }
-      const rawCards = cardsData.cards as Array<{
-        front: string;
-        back: string;
-        sourceIds: string[];
-      }>;
+          resolvedTitle,
+          localConfig,
+          onProgress
+        );
+        setStatusNote(null);
 
-      setStage("quiz");
-      const quizRes = await fetch("/api/generate/quiz", {
-        method: "POST",
-        headers: jsonHeaders,
-        body: JSON.stringify({
-          generationToken,
+        setStage("flashcards");
+        rawCards = await generateLocalFlashcards(
+          chunks,
+          language,
+          resolvedTitle,
+          localConfig,
+          onProgress
+        );
+
+        setStage("quiz");
+        quizQuestions = await generateLocalQuiz(
+          chunks,
+          language,
           lessonId,
-          language,
-          title: resolvedTitle,
-          chunks,
-        }),
-      });
-      const quizData = await quizRes.json();
-      if (!quizRes.ok) {
-        throw new Error(quizData.error || "Could not build the quiz.");
+          resolvedTitle,
+          localConfig,
+          onProgress
+        );
+      } else {
+        const jsonHeaders = getAiRequestHeaders({
+          "Content-Type": "application/json",
+        });
+
+        setStage("summary");
+        const summaryRes = await fetch("/api/generate/summary", {
+          method: "POST",
+          headers: jsonHeaders,
+          body: JSON.stringify({
+            generationToken,
+            language,
+            title: resolvedTitle,
+            chunks,
+          }),
+        });
+        const summaryData = await summaryRes.json();
+        if (!summaryRes.ok) {
+          throw new Error(summaryData.error || "Could not build the summary.");
+        }
+        summary = summaryData.summary as LessonSummary;
+
+        setStage("flashcards");
+        const cardsRes = await fetch("/api/generate/flashcards", {
+          method: "POST",
+          headers: jsonHeaders,
+          body: JSON.stringify({
+            generationToken,
+            language,
+            title: resolvedTitle,
+            chunks,
+          }),
+        });
+        const cardsData = await cardsRes.json();
+        if (!cardsRes.ok) {
+          throw new Error(cardsData.error || "Could not build the flashcards.");
+        }
+        rawCards = cardsData.cards as Array<{
+          front: string;
+          back: string;
+          sourceIds: string[];
+        }>;
+
+        setStage("quiz");
+        const quizRes = await fetch("/api/generate/quiz", {
+          method: "POST",
+          headers: jsonHeaders,
+          body: JSON.stringify({
+            generationToken,
+            lessonId,
+            language,
+            title: resolvedTitle,
+            chunks,
+          }),
+        });
+        const quizData = await quizRes.json();
+        if (!quizRes.ok) {
+          throw new Error(quizData.error || "Could not build the quiz.");
+        }
+        quizQuestions = quizData.questions as QuizQuestion[];
       }
-      const quizQuestions = quizData.questions as QuizQuestion[];
 
       setStage("saving");
       const now = new Date();
@@ -251,13 +309,14 @@ export default function NewLessonPage() {
 
       toast({
         title: "Lesson ready",
-        description: `Created ${flashcards.length} flashcards and ${quizQuestions.length} quiz items with ${selectedModel}.`,
+        description: `Created ${flashcards.length} flashcards and ${quizQuestions.length} quiz items via ${activeProviderLabel}.`,
         tone: "success",
       });
 
       router.push(`/lessons/${lessonId}`);
     } catch (err) {
       setStage("idle");
+      setStatusNote(null);
       const message =
         err instanceof Error
           ? err.message
@@ -275,13 +334,13 @@ export default function NewLessonPage() {
         <p className="text-sm text-ink-secondary leading-relaxed">
           Upload a PDF, TXT, or Markdown handout, or paste your class notes
           below. Aralin builds a cited summary, flashcards, and a practice quiz
-          using your chosen Gemini model.
+          using Gemini, Claude, or Local AI.
         </p>
       </div>
 
-      {/* Required Gemini Account Login Gate */}
+      {/* Unified AI Provider Gate */}
       {authReady && !connected ? (
-        <div className="mt-7 space-y-5">
+        <div className="mt-7">
           <MagicCard className="p-6 sm:p-8">
             <div className="space-y-5">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-accent-border bg-accent-soft text-accent">
@@ -290,12 +349,12 @@ export default function NewLessonPage() {
 
               <div className="space-y-2">
                 <h2 className="font-display text-2xl sm:text-3xl font-semibold text-ink">
-                  Sign in to your Gemini account to continue
+                  Choose how you want to power Aralin
                 </h2>
                 <p className="max-w-[54ch] text-sm leading-relaxed text-ink-secondary">
-                  Aralin connects directly to your Gemini account and loads
-                  every model you have access to, including Gemini 2.5 Flash,
-                  Gemini 2.5 Pro, preview releases, and custom model IDs.
+                  Sign in with your Gemini or Claude account to pick any cloud
+                  model, or switch to Local AI to run offline with WebGPU,
+                  Ollama, or instant extraction.
                 </p>
               </div>
 
@@ -306,45 +365,48 @@ export default function NewLessonPage() {
                   className="w-full sm:w-auto"
                 >
                   <KeyRound className="h-4 w-4" />
-                  <span>Sign in to Gemini</span>
+                  <span>Connect Gemini or Claude</span>
                 </ShimmerButton>
-                <Link href="/dashboard" className="w-full sm:w-auto">
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    className="w-full sm:w-auto rounded-xl"
-                  >
-                    <span>Explore sample lessons</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => activateLocalAi()}
+                  className="w-full sm:w-auto rounded-xl"
+                >
+                  <Cpu className="h-4 w-4 text-accent" />
+                  <span>Use Local AI (no key)</span>
+                </Button>
               </div>
 
               <p className="text-xs text-ink-muted">
-                Your credentials stay inside your browser and are never saved on
-                a server database.
+                Your API keys stay inside your browser and are never saved to a
+                server database.
               </p>
             </div>
           </MagicCard>
         </div>
       ) : (
         <>
-          {/* Active Gemini Model Bar */}
+          {/* Active AI Provider & Model Bar */}
           {connected && (
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 paper-shadow">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-success" />
                 <div className="min-w-0">
-                  <p className="text-xs text-ink-secondary">Active Gemini model</p>
+                  <p className="text-xs text-ink-secondary">
+                    Active AI ({activeProviderLabel})
+                  </p>
                   <p className="font-mono text-xs sm:text-sm font-semibold text-ink truncate">
-                    {selectedModel}
+                    {activeModelLabel}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant="default" className="hidden sm:inline-flex font-mono text-[11px]">
-                  {models.length} models
-                </Badge>
+                {isLocalMode && (
+                  <Badge variant="success" className="hidden sm:inline-flex">
+                    No API key
+                  </Badge>
+                )}
                 <Button
                   type="button"
                   variant="secondary"
@@ -352,42 +414,42 @@ export default function NewLessonPage() {
                   onClick={openConnectDialog}
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
-                  <span>Change model</span>
+                  <span>Switch AI</span>
                 </Button>
               </div>
             </div>
           )}
 
-          {/* Daily Quota Banner */}
+          {/* Cloud Daily Quota Banner */}
           {quotaDepleted && quota && (
             <div className="mt-5 rounded-2xl border border-danger-border bg-danger-soft/65 p-5 space-y-3">
               <div className="flex items-start gap-3">
                 <Clock className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
                 <div className="space-y-1">
                   <p className="font-semibold text-sm text-ink">
-                    Daily lesson limit reached ({quota.used}/{quota.limit})
+                    Daily cloud lesson limit reached ({quota.used}/{quota.limit})
                   </p>
                   <p className="text-xs leading-relaxed text-ink-secondary">
-                    Your limit resets at{" "}
+                    Your cloud limit resets at{" "}
                     <span className="font-mono font-medium text-ink">
                       {new Date(quota.resetAt).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
                     </span>{" "}
-                    local time. Both built-in sample lessons stay open anytime.
+                    local time, or switch to Local AI right now with no limit.
                   </p>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2 pl-8">
-                {SAMPLE_LESSON_BUNDLES.map((b) => (
-                  <Link key={b.lesson.id} href={`/lessons/${b.lesson.id}`}>
-                    <Button variant="outline" size="sm">
-                      <span>{b.lesson.title}</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </Link>
-                ))}
+              <div className="pl-8">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => activateLocalAi()}
+                >
+                  <Cpu className="h-3.5 w-3.5" />
+                  <span>Switch to Local AI</span>
+                </Button>
               </div>
             </div>
           )}
@@ -395,13 +457,16 @@ export default function NewLessonPage() {
           {/* Active Stepper or Form */}
           <div className="mt-6">
             {isRunning ? (
-              <GenerationStepper stage={stage} chunkCount={parsedChunkCount} />
+              <GenerationStepper
+                stage={stage}
+                chunkCount={parsedChunkCount}
+                statusNote={statusNote}
+              />
             ) : (
               <form
                 onSubmit={handleGenerate}
                 className="space-y-6 rounded-2xl border border-border bg-surface p-4 sm:p-7 paper-shadow"
               >
-                {/* Title + Language row */}
                 <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
                   <div className="space-y-1.5">
                     <label
@@ -441,7 +506,6 @@ export default function NewLessonPage() {
                   </div>
                 </div>
 
-                {/* Source Input Tabs */}
                 <div className="space-y-4">
                   <AnimatedTabs<InputMode>
                     activeTab={mode}
@@ -485,8 +549,9 @@ export default function NewLessonPage() {
 
                 <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-xs text-ink-muted">
-                    Counts as <strong>1 lesson</strong> toward your daily limit
-                    (summary, flashcards, and quiz included).
+                    {isLocalMode
+                      ? "Runs directly on your device with no daily cloud quota."
+                      : "Counts as 1 lesson toward your daily cloud limit (summary, flashcards, and quiz included)."}
                   </p>
 
                   <ShimmerButton

@@ -1,31 +1,29 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Download,
+  FileText,
   HardDrive,
   KeyRound,
   Languages,
-  LogOut,
+  Loader2,
   Monitor,
   Moon,
-  RotateCcw,
   SlidersHorizontal,
   Sun,
   Trash2,
-  Upload,
 } from "lucide-react";
-import type { LanguageCode, WorkspaceBackupPayload } from "@/lib/db/types";
+import type { LanguageCode } from "@/lib/db/types";
 import {
   clearAllLocalData,
-  ensureSampleLessonsSeeded,
-  exportWorkspaceBackup,
   getUserPreferences,
-  importWorkspaceBackup,
+  listAllLessons,
   updateUserPreferences,
 } from "@/lib/db/repository";
 import { getAralinDb } from "@/lib/db/indexeddb";
-import { useGeminiAccount } from "@/components/auth/gemini-account-provider";
+import { downloadAllSummariesPdf } from "@/lib/export/summary-pdf";
+import { useAiAccount } from "@/components/auth/gemini-account-provider";
 import { useTheme, type ThemeMode } from "@/components/layout/theme-provider";
 import { PageTransition } from "@/components/motion/page-transition";
 import { SegmentedControl } from "@/components/motion/segmented-control";
@@ -47,13 +45,10 @@ export default function SettingsPage() {
   const { toast } = useToast();
   const {
     connected,
-    accountLabel,
-    selectedModel,
-    models,
+    activeProviderLabel,
+    activeModelLabel,
     openConnectDialog,
-    disconnect,
-  } = useGeminiAccount();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  } = useAiAccount();
 
   const [defaultLanguage, setDefaultLanguage] = useState<LanguageCode>("en");
   const [counts, setCounts] = useState<StorageCounts>({
@@ -62,8 +57,8 @@ export default function SettingsPage() {
     quizAttempts: 0,
     reviewLogs: 0,
   });
-  const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const refreshStats = useCallback(async () => {
@@ -102,94 +97,39 @@ export default function SettingsPage() {
     await updateUserPreferences({ theme: mode });
   };
 
-  const handleExportBackup = async () => {
-    setBusy(true);
+  const handleExportAllPdf = async () => {
+    setExportingPdf(true);
     try {
-      const payload = await exportWorkspaceBackup();
-      const blob = new Blob([JSON.stringify(payload, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `aralin-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-
+      const allLessons = await listAllLessons();
+      const result = await downloadAllSummariesPdf(allLessons);
       toast({
-        title: "Workspace backup exported",
-        description: `Saved ${payload.lessons.length} lessons and ${payload.flashcards.length} flashcards as JSON.`,
+        title: "Study book PDF downloaded",
+        description: `Compiled ${result.topicCount} topic summary${result.topicCount === 1 ? "" : " reports"} across ${result.pageCount} pages.`,
         tone: "success",
       });
     } catch (err) {
       toast({
-        title: "Backup export failed",
-        description:
-          err instanceof Error ? err.message : "Could not export JSON.",
-        tone: "error",
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleImportFile = async (file: File | null) => {
-    if (!file) return;
-    setBusy(true);
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as WorkspaceBackupPayload;
-      const result = await importWorkspaceBackup(parsed, importMode);
-      await refreshStats();
-      toast({
-        title: "Backup restored",
-        description: `Imported ${result.lessonCount} lessons and ${result.cardCount} flashcards (${importMode} mode).`,
-        tone: "success",
-      });
-    } catch (err) {
-      toast({
-        title: "Import failed",
+        title: "PDF export failed",
         description:
           err instanceof Error
             ? err.message
-            : "The selected file is not a valid Aralin JSON backup.",
+            : "Could not build the all-topics summary PDF.",
         tone: "error",
       });
     } finally {
-      setBusy(false);
+      setExportingPdf(false);
     }
   };
 
-  const handleRestoreSamples = async () => {
+  const handleClearAll = async () => {
     setBusy(true);
     try {
-      await ensureSampleLessonsSeeded(true);
-      await refreshStats();
-      toast({
-        title: "Sample lessons restored",
-        description: "English and Filipino sample lessons are ready.",
-        tone: "success",
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleClearAll = async (reseedSamples: boolean) => {
-    setBusy(true);
-    try {
-      await clearAllLocalData(reseedSamples);
+      await clearAllLocalData();
       await refreshStats();
       setClearDialogOpen(false);
       toast({
-        title: reseedSamples
-          ? "Local data reset to defaults"
-          : "All local data cleared",
-        description: reseedSamples
-          ? "Custom lessons cleared and sample lessons restored."
-          : "All saved tables in this browser have been emptied.",
+        title: "Local data cleared",
+        description: "All lessons, flashcards, and quiz attempts were removed.",
       });
     } finally {
       setBusy(false);
@@ -200,75 +140,42 @@ export default function SettingsPage() {
     <PageTransition className="mx-auto max-w-3xl space-y-6 sm:space-y-8 px-4 py-6 sm:px-6 sm:py-10">
       <div className="space-y-1.5">
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-ink">
-          Settings and backup
+          Settings and export
         </h1>
         <p className="text-sm text-ink-secondary">
-          Manage your Gemini account, active model, language preference, and
-          local JSON backups.
+          Manage your Gemini, Claude, or Local AI setup, study preferences, and
+          compiled PDF study exports.
         </p>
       </div>
 
-      {/* Gemini Account & Universal Model Selector */}
+      {/* Unified AI Provider & Model Card */}
       <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6 paper-shadow space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-accent" />
             <h2 className="font-display text-xl font-semibold text-ink">
-              Gemini account and model
+              AI account and model
             </h2>
           </div>
           <Badge variant={connected ? "success" : "highlight"}>
-            {connected ? "Connected" : "Sign in required"}
+            {connected ? activeProviderLabel : "Not configured"}
           </Badge>
         </div>
 
-        {connected ? (
-          <div className="space-y-4">
-            <div className="rounded-xl border border-border bg-surface-subtle/60 p-4 text-xs space-y-1">
-              <p className="font-semibold text-ink">
-                {accountLabel || "Gemini account"}
-              </p>
-              <p className="text-ink-secondary">
-                Active model:{" "}
-                <span className="font-mono font-medium text-accent-ink">
-                  {selectedModel}
-                </span>{" "}
-                ({models.length} models loaded from your account)
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button size="sm" variant="secondary" onClick={openConnectDialog}>
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span>Switch model or account</span>
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  disconnect();
-                  toast({
-                    title: "Signed out of Gemini",
-                    description: "Credentials removed from this browser.",
-                  });
-                }}
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Sign out</span>
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-xs leading-relaxed text-ink-secondary">
-              Connect your Gemini account to create custom lessons and pick from
-              all available Gemini or Gemma models on your account.
-            </p>
-            <Button size="sm" onClick={openConnectDialog}>
-              <KeyRound className="h-3.5 w-3.5" />
-              <span>Sign in to Gemini</span>
-            </Button>
-          </div>
-        )}
+        <p className="text-xs leading-relaxed text-ink-secondary">
+          {connected
+            ? `Currently generating lessons and grading with ${activeProviderLabel} (${activeModelLabel}). Switch between Gemini, Claude, Browser WebGPU, Ollama, or Instant Extractive anytime.`
+            : "Connect a Gemini or Claude account, or turn on Local AI (WebGPU, Ollama, or Instant Extractive) to create lessons."}
+        </p>
+
+        <div>
+          <Button size="sm" variant="secondary" onClick={openConnectDialog}>
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>
+              {connected ? "Manage AI accounts and models" : "Choose AI provider"}
+            </span>
+          </Button>
+        </div>
       </section>
 
       {/* Study Preferences */}
@@ -338,13 +245,13 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Local Storage & JSON Backup */}
+      {/* Browser Storage & Compiled All-Topics Summary PDF */}
       <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6 paper-shadow space-y-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <HardDrive className="h-5 w-5 text-success" />
             <h2 className="font-display text-xl font-semibold text-ink">
-              Browser storage and backup
+              Study library and PDF export
             </h2>
           </div>
           <span className="font-mono text-xs text-ink-muted">IndexedDB</span>
@@ -371,94 +278,39 @@ export default function SettingsPage() {
 
         <div className="space-y-4 border-t border-border pt-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-medium text-ink">Export backup JSON</p>
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 text-sm font-medium text-ink">
+                <FileText className="h-4 w-4 text-accent" />
+                <span>Export all topic summaries as PDF</span>
+              </div>
               <p className="text-xs text-ink-secondary">
-                Downloads all lessons, flashcards, review schedules, and quiz
-                history in one JSON file.
+                Compiles a printable A4 study book with a table of contents and
+                every lesson&apos;s overview, cited sections, definitions, and
+                exam notes.
               </p>
             </div>
             <Button
-              variant="secondary"
+              variant="primary"
               size="sm"
-              disabled={busy}
-              onClick={() => void handleExportBackup()}
+              disabled={exportingPdf || counts.lessons === 0}
+              onClick={() => void handleExportAllPdf()}
             >
-              <Download className="h-4 w-4" />
-              <span>Export JSON</span>
+              {exportingPdf ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              <span>Export PDF</span>
             </Button>
           </div>
 
           <hr className="border-border" />
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium text-ink">Import backup JSON</p>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-ink-secondary">
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="import-mode"
-                    checked={importMode === "merge"}
-                    onChange={() => setImportMode("merge")}
-                    className="accent-accent"
-                  />
-                  <span>Merge with existing</span>
-                </label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="import-mode"
-                    checked={importMode === "replace"}
-                    onChange={() => setImportMode("replace")}
-                    className="accent-accent"
-                  />
-                  <span>Replace library</span>
-                </label>
-              </div>
-            </div>
-
-            <div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json,.json"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0] ?? null;
-                  e.target.value = "";
-                  void handleImportFile(f);
-                }}
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="h-4 w-4" />
-                <span>Import JSON</span>
-              </Button>
-            </div>
-          </div>
-
-          <hr className="border-border" />
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() => void handleRestoreSamples()}
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Restore sample lessons</span>
-            </Button>
-
+          <div className="flex items-center justify-end">
             <Button
               variant="outline"
               size="sm"
-              disabled={busy}
+              disabled={busy || counts.lessons === 0}
               onClick={() => setClearDialogOpen(true)}
               className="border-danger-border text-danger hover:bg-danger-soft"
             >
@@ -472,7 +324,7 @@ export default function SettingsPage() {
       <Dialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
         <DialogContent
           title="Clear local study data?"
-          description="This permanently removes your saved lessons, flashcard progress, and quiz attempts from this browser. Export a JSON backup first if you want to keep them."
+          description="This permanently removes your saved lessons, flashcard progress, and quiz attempts from this browser. Export your summaries PDF first if you want a printable copy."
         >
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button
@@ -483,18 +335,10 @@ export default function SettingsPage() {
               Cancel
             </Button>
             <Button
-              variant="secondary"
-              size="sm"
-              disabled={busy}
-              onClick={() => void handleClearAll(true)}
-            >
-              Reset and keep samples
-            </Button>
-            <Button
               variant="danger"
               size="sm"
               disabled={busy}
-              onClick={() => void handleClearAll(false)}
+              onClick={() => void handleClearAll()}
             >
               Erase everything
             </Button>
