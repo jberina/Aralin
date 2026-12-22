@@ -11,6 +11,7 @@ import {
 } from "@/lib/db/repository";
 import { computeMasteryPercent, isCardDue } from "@/lib/fsrs/scheduler";
 import { PageTransition } from "@/components/motion/page-transition";
+import { SegmentedControl } from "@/components/motion/segmented-control";
 import { DueBanner } from "@/components/dashboard/due-banner";
 import { LessonCard } from "@/components/dashboard/lesson-card";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export default function DashboardPage() {
     setRows((prev) => prev.filter((r) => r.lesson.id !== lessonId));
     toast({
       title: "Lesson removed",
-      description: "Deleted from local browser storage.",
+      description: "Deleted from this browser.",
     });
   };
 
@@ -58,7 +59,7 @@ export default function DashboardPage() {
     await refresh();
     toast({
       title: "Sample lessons restored",
-      description: "Both English and Filipino demo lessons are back in your library.",
+      description: "Both English and Filipino sample lessons are back in your library.",
       tone: "success",
     });
   };
@@ -105,17 +106,17 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-ink">
-            Study Library
+            Study library
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            Stored locally on this device — zero login, instant access offline.
+            Saved on this device and available offline.
           </p>
         </div>
 
         <Link href="/new">
           <Button size="md">
             <Plus className="h-4 w-4" />
-            <span>New Lesson</span>
+            <span>New lesson</span>
           </Button>
         </Link>
       </div>
@@ -143,30 +144,17 @@ export default function DashboardPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl border border-border bg-surface p-0.5">
-            {(
-              [
-                { value: "all", label: "All" },
-                { value: "en", label: "English" },
-                { value: "fil", label: "Filipino" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setLangFilter(opt.value)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  langFilter === opt.value
-                    ? "bg-accent text-white"
-                    : "text-ink-secondary hover:text-ink"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <SegmentedControl
+          ariaLabel="Filter lessons by language"
+          layoutId="dashboard-lang-filter"
+          value={langFilter}
+          onChange={setLangFilter}
+          options={[
+            { value: "all", label: "All" },
+            { value: "en", label: "English" },
+            { value: "fil", label: "Filipino" },
+          ]}
+        />
       </div>
 
       {/* Lessons Grid */}
@@ -189,14 +177,14 @@ export default function DashboardPage() {
           </h2>
           <p className="mt-1 text-sm text-ink-secondary">
             {rows.length === 0
-              ? "Upload a PDF, Markdown, or pasted notes, or reload the built-in English & Filipino sample lessons."
-              : "Try clearing your search or switching the language filter."}
+              ? "Upload a PDF, Markdown file, or pasted notes, or reload the English and Filipino sample lessons."
+              : "Clear your search or switch the language filter."}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <Link href="/new">
               <Button size="sm">
                 <Plus className="h-4 w-4" />
-                <span>Create Lesson</span>
+                <span>Create lesson</span>
               </Button>
             </Link>
             {rows.length === 0 && (
@@ -206,7 +194,7 @@ export default function DashboardPage() {
                 onClick={() => void handleRestoreSamples()}
               >
                 <RotateCcw className="h-4 w-4" />
-                <span>Restore Sample Lessons</span>
+                <span>Restore sample lessons</span>
               </Button>
             )}
           </div>

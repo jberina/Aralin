@@ -2,13 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Layers,
-  Play,
-  RotateCw,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Layers, Play, RotateCw } from "lucide-react";
 import type { Flashcard, LanguageCode } from "@/lib/db/types";
 import {
   computeMasteryPercent,
@@ -17,6 +11,9 @@ import {
 } from "@/lib/fsrs/scheduler";
 import { SpringCard } from "@/components/motion/spring-card";
 import { ProgressRing } from "@/components/motion/progress-ring";
+import { MagicCard } from "@/components/ui/magic-card";
+import { NumberTicker } from "@/components/ui/number-ticker";
+import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CitationPill } from "./citation-pill";
@@ -54,7 +51,7 @@ export function FlashcardsView({
         <Layers className="mx-auto h-7 w-7 text-ink-muted" />
         <p className="mt-3 font-display text-lg text-ink">No flashcards yet</p>
         <p className="mt-1 text-sm text-ink-secondary">
-          Generate a lesson from notes to populate an FSRS spaced-repetition deck.
+          Create a lesson from notes to build a flashcard deck.
         </p>
       </div>
     );
@@ -71,34 +68,37 @@ export function FlashcardsView({
   return (
     <div className="space-y-7 pb-8">
       {/* Deck summary strip + launch review */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 sm:flex-row sm:items-center sm:justify-between paper-shadow">
-        <div className="flex items-center gap-4">
-          <ProgressRing
-            value={mastery}
-            size={56}
-            tone={mastery >= 75 ? "success" : "accent"}
-          />
-          <div>
-            <h2 className="font-display text-xl font-semibold text-ink">
-              {language === "fil" ? "FSRS Flashcards" : "FSRS Flashcard Deck"}
-            </h2>
-            <p className="mt-0.5 text-sm text-ink-secondary tabular-nums">
-              {dueCount} due now · {flashcards.length} total cards · {mastery}% mastery
-            </p>
+      <MagicCard className="p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <ProgressRing
+              value={mastery}
+              size={56}
+              tone={mastery >= 75 ? "success" : "accent"}
+            />
+            <div>
+              <h2 className="font-display text-xl font-semibold text-ink">
+                {language === "fil" ? "Mga Flashcard" : "Flashcards"}
+              </h2>
+              <p className="mt-0.5 text-sm text-ink-secondary tabular-nums">
+                <NumberTicker value={dueCount} /> due now ·{" "}
+                {flashcards.length} total cards · {mastery}% mastery
+              </p>
+            </div>
           </div>
-        </div>
 
-        <Link href={`/lessons/${lessonId}/review`}>
-          <Button size="md" className="w-full sm:w-auto">
-            <Play className="h-4 w-4 fill-current" />
-            <span>
-              {dueCount > 0
-                ? `Review ${dueCount} Due Card${dueCount === 1 ? "" : "s"}`
-                : "Practice Full Deck"}
-            </span>
-          </Button>
-        </Link>
-      </div>
+          <Link href={`/lessons/${lessonId}/review`}>
+            <ShimmerButton size="md" className="w-full sm:w-auto">
+              <Play className="h-4 w-4 fill-current" />
+              <span>
+                {dueCount > 0
+                  ? `Review ${dueCount} due flashcard${dueCount === 1 ? "" : "s"}`
+                  : "Practice all flashcards"}
+              </span>
+            </ShimmerButton>
+          </Link>
+        </div>
+      </MagicCard>
 
       {/* Interactive quick-flip card stage */}
       <div className="space-y-3">
@@ -117,13 +117,13 @@ export function FlashcardsView({
           onFlip={() => setIsFlipped((prev) => !prev)}
           className="h-[260px] sm:h-[280px]"
           front={
-            <div className="flex h-full flex-col justify-between p-6 sm:p-7">
+            <div className="flex h-full flex-col justify-between p-6 sm:p-7 paper-rule">
               <div className="flex items-center justify-between">
                 <Badge variant="default">
                   {getCardStateLabel(activeCard.state)}
                 </Badge>
                 <span className="font-mono text-[11px] text-ink-muted">
-                  PROMPT
+                  QUESTION
                 </span>
               </div>
               <p className="font-display text-xl sm:text-2xl leading-snug text-ink">
@@ -156,7 +156,7 @@ export function FlashcardsView({
                 {activeCard.back}
               </p>
               <div className="flex items-center justify-between text-xs text-ink-muted">
-                <span>Click citations to verify source passage</span>
+                <span>Click citations to check the source passage</span>
                 <span>Tap to flip back</span>
               </div>
             </div>
@@ -179,7 +179,7 @@ export function FlashcardsView({
             onClick={() => setIsFlipped((f) => !f)}
           >
             <RotateCw className="h-3.5 w-3.5" />
-            {isFlipped ? "Show Prompt" : "Flip Card"}
+            {isFlipped ? "Show question" : "Flip card"}
           </Button>
           <Button
             variant="outline"
@@ -196,7 +196,7 @@ export function FlashcardsView({
       {/* Compact all-cards list */}
       <div className="space-y-3">
         <h3 className="font-display text-lg font-semibold text-ink">
-          All Cards in This Deck
+          All cards in this deck
         </h3>
         <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
           {flashcards.map((card, idx) => {
@@ -225,9 +225,7 @@ export function FlashcardsView({
                     <span className="font-mono text-[11px] text-ink-muted tabular-nums">
                       #{idx + 1}
                     </span>
-                    <p className="text-sm font-medium text-ink">
-                      {card.front}
-                    </p>
+                    <p className="text-sm font-medium text-ink">{card.front}</p>
                   </div>
                   <p className="text-xs leading-relaxed text-ink-secondary line-clamp-2">
                     {card.back}

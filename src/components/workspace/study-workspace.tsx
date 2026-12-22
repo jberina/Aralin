@@ -169,7 +169,7 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
               {lesson.language === "fil" ? "Filipino (FIL)" : "English (EN)"}
             </Badge>
             {lesson.isSample && (
-              <Badge variant="success">Sample Demo · 0 API cost</Badge>
+              <Badge variant="success">Sample lesson</Badge>
             )}
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-ink truncate">

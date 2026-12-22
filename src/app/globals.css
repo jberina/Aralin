@@ -19,6 +19,8 @@
   --accent-border: #e7c1b2;
   --accent-ink: #8f361a;
 
+  --spotlight-tint: rgba(184, 74, 39, 0.085);
+
   --success: #1f6e52;
   --success-soft: #e6f4ee;
   --success-border: #b8decb;
@@ -32,7 +34,7 @@
   --danger-border: #ebbcb7;
 
   --shadow-paper: 0 1px 2px rgba(28, 27, 24, 0.04), 0 8px 24px -10px rgba(28, 27, 24, 0.08);
-  --shadow-card: 0 2px 6px rgba(28, 27, 24, 0.05), 0 16px 36px -14px rgba(28, 27, 24, 0.12);
+  --shadow-card: 0 2px 6px rgba(28, 27, 24, 0.05), 0 18px 40px -14px rgba(28, 27, 24, 0.13);
 }
 
 .dark {
@@ -52,6 +54,8 @@
   --accent-border: rgba(224, 108, 67, 0.34);
   --accent-ink: #f08d69;
 
+  --spotlight-tint: rgba(224, 108, 67, 0.13);
+
   --success: #47b88b;
   --success-soft: rgba(71, 184, 139, 0.14);
   --success-border: rgba(71, 184, 139, 0.34);
@@ -65,7 +69,7 @@
   --danger-border: rgba(230, 107, 95, 0.34);
 
   --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 28px -10px rgba(0, 0, 0, 0.42);
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.32), 0 18px 40px -12px rgba(0, 0, 0, 0.56);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.32), 0 20px 44px -12px rgba(0, 0, 0, 0.58);
 }
 
 @theme inline {
@@ -135,7 +139,6 @@ a {
   outline-offset: 2px;
 }
 
-/* Subtle archival scrollbars */
 ::-webkit-scrollbar {
   width: 9px;
   height: 9px;
@@ -185,12 +188,12 @@ a {
   -webkit-backface-visibility: hidden;
 }
 
-/* Subtle paper grain background used sparingly on hero & flashcard faces */
+/* Editorial index card ruled paper background */
 .paper-rule {
   background-image: linear-gradient(
     to bottom,
     transparent calc(100% - 1px),
-    color-mix(in srgb, var(--border) 55%, transparent) 100%
+    color-mix(in srgb, var(--border) 50%, transparent) 100%
   );
   background-size: 100% 2rem;
 }
@@ -206,4 +209,59 @@ a {
 
 .animate-shimmer {
   animation: shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-12deg);
+  }
+  40%,
+  100% {
+    transform: translateX(360%) skewX(-12deg);
+  }
+}
+
+.shimmer-sheen {
+  animation: shimmer-sweep 4.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@property --beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes border-beam-spin {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+.border-beam-ring {
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    transparent 290deg,
+    var(--accent) 330deg,
+    var(--highlight) 350deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: border-beam-spin var(--beam-duration, 6s) linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-sheen,
+  .animate-shimmer,
+  .border-beam-ring {
+    animation: none;
+  }
+  .border-beam-ring {
+    background: none;
+  }
 }

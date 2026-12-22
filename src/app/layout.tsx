@@ -39,11 +39,11 @@ const jetbrains = localFont({
 
 export const metadata: Metadata = {
   title: {
-    default: "Aralin — Understand fast. Retain longer.",
-    template: "%s · Aralin",
+    default: "Aralin: Understand fast. Retain longer.",
+    template: "%s | Aralin",
   },
   description:
-    "Local-first AI study workspace turning PDFs and lecture notes into citation-linked summaries, FSRS spaced-repetition flashcards, rubric-graded quizzes, and printable A4 PDF study handouts in English and Filipino.",
+    "Turn PDFs and lecture notes into citation-linked summaries, spaced-repetition flashcards, rubric-graded quizzes, and printable A4 PDF study handouts in English and Filipino.",
 };
 
 const themeInitScript = `

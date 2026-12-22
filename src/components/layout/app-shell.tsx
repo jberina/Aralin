@@ -3,22 +3,16 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  BookOpen,
-  LayoutGrid,
-  Plus,
-  Settings,
-  Sun,
-  Moon,
-} from "lucide-react";
+import { motion } from "motion/react";
+import { LayoutGrid, Plus, Settings, Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { AralinLogo } from "@/components/brand/aralin-logo";
 import { useTheme } from "./theme-provider";
-import { SyncIndicator } from "./sync-indicator";
 import { QuotaBadge } from "./quota-badge";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Library", icon: LayoutGrid },
-  { href: "/new", label: "New Lesson", icon: Plus },
+  { href: "/new", label: "New lesson", icon: Plus },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -29,18 +23,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh flex flex-col bg-bg text-ink">
       <header className="sticky top-0 z-40 border-b border-border bg-bg/92 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-6">
+        <div className="mx-auto flex h-15 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex items-center gap-7">
             <Link
               href="/"
-              className="group inline-flex items-center gap-2.5 focus-visible:rounded-md"
+              className="group inline-flex items-center focus-visible:rounded-md"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-accent-border bg-accent-soft text-accent transition-transform duration-150 group-hover:scale-[1.03]">
-                <BookOpen className="h-4 w-4" strokeWidth={2.2} />
-              </span>
-              <span className="font-display text-xl font-semibold tracking-[-0.02em] text-ink">
-                Aralin
-              </span>
+              <AralinLogo className="transition-opacity duration-150 group-hover:opacity-90" />
             </Link>
 
             <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
@@ -54,12 +43,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      "inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                      "relative inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
                       active
-                        ? "bg-surface-subtle text-ink"
-                        : "text-ink-secondary hover:bg-surface-subtle/60 hover:text-ink"
+                        ? "text-ink"
+                        : "text-ink-secondary hover:text-ink"
                     )}
                   >
+                    {active && (
+                      <motion.span
+                        layoutId="aralin-nav-pill"
+                        transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                        className="absolute inset-0 -z-10 rounded-lg border border-border bg-surface-subtle"
+                      />
+                    )}
                     <Icon className="h-4 w-4" />
                     <span>{item.label}</span>
                   </Link>
@@ -69,15 +65,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
-            <SyncIndicator className="hidden sm:inline-flex" />
             <QuotaBadge />
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={
                 resolvedTheme === "dark"
-                  ? "Switch to warm light paper mode"
-                  : "Switch to warm charcoal dark mode"
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
               }
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-ink transition-colors cursor-pointer"
             >
@@ -90,7 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Mobile bottom-of-header compact nav */}
+        {/* Mobile compact nav */}
         <nav
           aria-label="Mobile Navigation"
           className="flex md:hidden items-center justify-around border-t border-border bg-bg px-2 py-1.5"

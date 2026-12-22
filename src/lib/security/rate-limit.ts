@@ -66,13 +66,16 @@ function getSigningSecret(): string {
     return process.env.RATE_LIMIT_SECRET;
   }
   if (!globalStore.__aralinFallbackSecret) {
-    globalStore.__aralinFallbackSecret =
-      process.env.GOOGLE_GENERATIVE_AI_API_KEY
-        ? crypto
-            .createHash("sha256")
-            .update(`aralin-dev-secret:${process.env.GOOGLE_GENERATIVE_AI_API_KEY}`)
-            .digest("hex")
-        : "aralin-local-development-signing-secret-change-in-production";
+    const apiSeed =
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY;
+    globalStore.__aralinFallbackSecret = apiSeed
+      ? crypto
+          .createHash("sha256")
+          .update(`aralin-dev-secret:${apiSeed}`)
+          .digest("hex")
+      : "aralin-local-development-signing-secret-change-in-production";
   }
   return globalStore.__aralinFallbackSecret;
 }

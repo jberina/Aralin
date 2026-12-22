@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { languageCodeSchema, sourceChunkSchema } from "@/lib/ai/schemas";
-import { AiConfigurationError, generateLessonQuiz } from "@/lib/ai/generate";
+import { generateLessonQuiz } from "@/lib/ai/generate";
 import { verifyGenerationToken } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -35,24 +35,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: tokenCheck.reason }, { status: 403 });
     }
 
+    const overrideApiKey = request.headers.get("x-gemini-api-key");
     const questions = await generateLessonQuiz(
       parsed.data.chunks,
       parsed.data.language,
       parsed.data.lessonId,
-      parsed.data.title
+      parsed.data.title,
+      overrideApiKey
     );
 
     return NextResponse.json({ questions });
   } catch (err) {
-    if (err instanceof AiConfigurationError) {
-      return NextResponse.json({ error: err.message }, { status: 503 });
-    }
     return NextResponse.json(
       {
         error:
           err instanceof Error
             ? err.message
-            : "Failed to generate quiz items.",
+            : "Failed to build quiz questions.",
       },
       { status: 500 }
     );

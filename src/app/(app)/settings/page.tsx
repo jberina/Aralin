@@ -2,8 +2,12 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Check,
   Download,
+  Eye,
+  EyeOff,
   HardDrive,
+  KeyRound,
   Languages,
   Monitor,
   Moon,
@@ -22,8 +26,14 @@ import {
   updateUserPreferences,
 } from "@/lib/db/repository";
 import { getAralinDb } from "@/lib/db/indexeddb";
+import {
+  getSavedClientGeminiKey,
+  setSavedClientGeminiKey,
+} from "@/lib/ai/client-key";
 import { useTheme, type ThemeMode } from "@/components/layout/theme-provider";
 import { PageTransition } from "@/components/motion/page-transition";
+import { SegmentedControl } from "@/components/motion/segmented-control";
+import { NumberTicker } from "@/components/ui/number-ticker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
@@ -51,6 +61,9 @@ export default function SettingsPage() {
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const [geminiKey, setGeminiKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
+
   const refreshStats = useCallback(async () => {
     const db = getAralinDb();
     const [lessons, flashcards, quizAttempts, reviewLogs, prefs] =
@@ -67,6 +80,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     void refreshStats();
+    setGeminiKey(getSavedClientGeminiKey());
   }, [refreshStats]);
 
   const handleLanguageChange = async (lang: LanguageCode) => {
@@ -85,6 +99,20 @@ export default function SettingsPage() {
   const handleThemeChange = async (mode: ThemeMode) => {
     setTheme(mode);
     await updateUserPreferences({ theme: mode });
+  };
+
+  const handleSaveGeminiKey = () => {
+    setSavedClientGeminiKey(geminiKey);
+    window.dispatchEvent(new Event("aralin:quota-updated"));
+    toast({
+      title: geminiKey.trim()
+        ? "Personal Gemini key saved"
+        : "Personal Gemini key cleared",
+      description: geminiKey.trim()
+        ? "Stored only in this browser and sent when creating lessons."
+        : "Aralin will use the server configuration instead.",
+      tone: "success",
+    });
   };
 
   const handleExportBackup = async () => {
@@ -111,7 +139,8 @@ export default function SettingsPage() {
     } catch (err) {
       toast({
         title: "Backup export failed",
-        description: err instanceof Error ? err.message : "Could not export JSON.",
+        description:
+          err instanceof Error ? err.message : "Could not export JSON.",
         tone: "error",
       });
     } finally {
@@ -153,7 +182,7 @@ export default function SettingsPage() {
       await refreshStats();
       toast({
         title: "Sample lessons restored",
-        description: "Preloaded English & Filipino sample lessons are ready.",
+        description: "English and Filipino sample lessons are ready.",
         tone: "success",
       });
     } finally {
@@ -173,7 +202,7 @@ export default function SettingsPage() {
           : "All local data cleared",
         description: reseedSamples
           ? "Custom lessons cleared and sample lessons restored."
-          : "IndexedDB tables have been emptied.",
+          : "All saved tables in this browser have been emptied.",
       });
     } finally {
       setBusy(false);
@@ -184,11 +213,11 @@ export default function SettingsPage() {
     <PageTransition className="mx-auto max-w-3xl space-y-8 px-4 py-7 sm:px-6 sm:py-10">
       <div className="space-y-1.5">
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-ink">
-          Settings &amp; Local Backup
+          Settings and backup
         </h1>
         <p className="text-sm text-ink-secondary">
-          Aralin runs purely local-first in your browser&apos;s IndexedDB. Export
-          JSON backups anytime to move between devices.
+          Your lessons stay saved in this browser. Export a JSON backup anytime
+          to move them to another device.
         </p>
       </div>
 
@@ -198,79 +227,96 @@ export default function SettingsPage() {
           Preferences
         </h2>
 
-        {/* Default Language */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2 text-sm font-medium text-ink">
               <Languages className="h-4 w-4 text-accent" />
-              <span>Default Output Language</span>
+              <span>Default output language</span>
             </div>
             <p className="text-xs text-ink-secondary">
-              Used for newly generated summaries, flashcards, and quizzes (strict
-              English or natural academic Filipino).
+              Used for newly created summaries, flashcards, and quizzes.
             </p>
           </div>
 
-          <div className="inline-flex rounded-xl border border-border bg-bg/60 p-1 shrink-0">
-            {(
-              [
-                { code: "en", label: "English (EN)" },
-                { code: "fil", label: "Filipino (FIL)" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.code}
-                type="button"
-                onClick={() => void handleLanguageChange(opt.code)}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                  defaultLanguage === opt.code
-                    ? "bg-accent text-white"
-                    : "text-ink-secondary hover:text-ink"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            ariaLabel="Default output language"
+            layoutId="settings-default-lang"
+            size="md"
+            value={defaultLanguage}
+            onChange={(val) => void handleLanguageChange(val)}
+            options={[
+              { value: "en", label: "English (EN)" },
+              { value: "fil", label: "Filipino (FIL)" },
+            ]}
+          />
         </div>
 
         <hr className="border-border" />
 
-        {/* Theme Switcher */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-0.5">
-            <p className="text-sm font-medium text-ink">Surface Appearance</p>
+            <p className="text-sm font-medium text-ink">Appearance</p>
             <p className="text-xs text-ink-secondary">
-              Switch between warm rag paper and deep warm charcoal.
+              Switch between warm paper light mode and charcoal dark mode.
             </p>
           </div>
 
-          <div className="inline-flex rounded-xl border border-border bg-bg/60 p-1 shrink-0">
-            {(
-              [
-                { id: "light", label: "Paper", icon: Sun },
-                { id: "dark", label: "Charcoal", icon: Moon },
-                { id: "system", label: "System", icon: Monitor },
-              ] as const
-            ).map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => void handleThemeChange(item.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    theme === item.id
-                      ? "bg-accent text-white"
-                      : "text-ink-secondary hover:text-ink"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+          <SegmentedControl
+            ariaLabel="Surface appearance"
+            layoutId="settings-theme"
+            size="md"
+            value={theme}
+            onChange={(val) => void handleThemeChange(val)}
+            options={[
+              { value: "light", label: "Paper", icon: <Sun className="h-3.5 w-3.5" /> },
+              { value: "dark", label: "Charcoal", icon: <Moon className="h-3.5 w-3.5" /> },
+              { value: "system", label: "System", icon: <Monitor className="h-3.5 w-3.5" /> },
+            ]}
+          />
+        </div>
+      </section>
+
+      {/* Optional Browser Gemini API Key */}
+      <section className="rounded-2xl border border-border bg-surface p-6 paper-shadow space-y-4">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-accent" />
+          <h2 className="font-display text-xl font-semibold text-ink">
+            Gemini API key (optional)
+          </h2>
+        </div>
+        <p className="text-xs leading-relaxed text-ink-secondary">
+          If you want to use your own Gemini key directly from this browser,
+          paste it below. It stays in your browser storage and is never saved on
+          a server.
+        </p>
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1">
+            <input
+              type={showKey ? "text" : "password"}
+              value={geminiKey}
+              onChange={(e) => setGeminiKey(e.target.value)}
+              placeholder="AIza..."
+              autoComplete="off"
+              className="w-full rounded-xl border border-border bg-bg/60 py-2 pl-3.5 pr-10 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:bg-surface focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowKey((s) => !s)}
+              aria-label={showKey ? "Hide API key" : "Show API key"}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-ink-muted hover:text-ink cursor-pointer"
+            >
+              {showKey ? (
+                <EyeOff className="h-3.5 w-3.5" />
+              ) : (
+                <Eye className="h-3.5 w-3.5" />
+              )}
+            </button>
           </div>
+          <Button size="sm" variant="secondary" onClick={handleSaveGeminiKey}>
+            <Check className="h-3.5 w-3.5" />
+            <span>Save key</span>
+          </Button>
         </div>
       </section>
 
@@ -280,7 +326,7 @@ export default function SettingsPage() {
           <div className="flex items-center gap-2">
             <HardDrive className="h-5 w-5 text-success" />
             <h2 className="font-display text-xl font-semibold text-ink">
-              Local Storage &amp; Portable Backup
+              Browser storage and backup
             </h2>
           </div>
           <span className="font-mono text-xs text-ink-muted">IndexedDB</span>
@@ -290,29 +336,28 @@ export default function SettingsPage() {
           {[
             { label: "Lessons", value: counts.lessons },
             { label: "Flashcards", value: counts.flashcards },
-            { label: "FSRS Reviews", value: counts.reviewLogs },
-            { label: "Quiz Attempts", value: counts.quizAttempts },
+            { label: "Card reviews", value: counts.reviewLogs },
+            { label: "Quiz attempts", value: counts.quizAttempts },
           ].map((item) => (
             <div
               key={item.label}
               className="rounded-xl border border-border bg-surface-subtle/60 px-4 py-3"
             >
               <p className="font-mono text-2xl font-bold text-ink tabular-nums">
-                {item.value}
+                <NumberTicker value={item.value} />
               </p>
               <p className="mt-0.5 text-xs text-ink-secondary">{item.label}</p>
             </div>
           ))}
         </div>
 
-        {/* Export / Import Controls */}
         <div className="space-y-4 border-t border-border pt-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm font-medium text-ink">Export Workspace JSON</p>
+              <p className="text-sm font-medium text-ink">Export backup JSON</p>
               <p className="text-xs text-ink-secondary">
-                Downloads all lessons, flashcards, FSRS scheduling states, and
-                quiz history in a portable JSON file.
+                Downloads all lessons, flashcards, review schedules, and quiz
+                history in one JSON file.
               </p>
             </div>
             <Button
@@ -330,7 +375,7 @@ export default function SettingsPage() {
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1.5">
-              <p className="text-sm font-medium text-ink">Import Workspace JSON</p>
+              <p className="text-sm font-medium text-ink">Import backup JSON</p>
               <div className="flex items-center gap-3 text-xs text-ink-secondary">
                 <label className="inline-flex items-center gap-1.5 cursor-pointer">
                   <input
@@ -389,7 +434,7 @@ export default function SettingsPage() {
               onClick={() => void handleRestoreSamples()}
             >
               <RotateCcw className="h-4 w-4" />
-              <span>Restore Sample Lessons</span>
+              <span>Restore sample lessons</span>
             </Button>
 
             <Button
@@ -400,7 +445,7 @@ export default function SettingsPage() {
               className="border-danger-border text-danger hover:bg-danger-soft"
             >
               <Trash2 className="h-4 w-4" />
-              <span>Clear Local Data</span>
+              <span>Clear local data</span>
             </Button>
           </div>
         </div>
@@ -409,7 +454,7 @@ export default function SettingsPage() {
       <Dialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
         <DialogContent
           title="Clear local study data?"
-          description="This permanently removes your saved lessons, FSRS card progress, and quiz attempts from this browser. Export a JSON backup first if you want to keep them."
+          description="This permanently removes your saved lessons, flashcard progress, and quiz attempts from this browser. Export a JSON backup first if you want to keep them."
         >
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button
@@ -425,7 +470,7 @@ export default function SettingsPage() {
               disabled={busy}
               onClick={() => void handleClearAll(true)}
             >
-              Reset &amp; Keep Samples
+              Reset and keep samples
             </Button>
             <Button
               variant="danger"
@@ -433,7 +478,7 @@ export default function SettingsPage() {
               disabled={busy}
               onClick={() => void handleClearAll(false)}
             >
-              Erase Everything
+              Erase everything
             </Button>
           </div>
         </DialogContent>

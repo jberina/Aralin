@@ -2,9 +2,11 @@
 
 import React from "react";
 import Link from "next/link";
-import { CheckCircle2, Play, Sparkles } from "lucide-react";
+import { CheckCircle2, Play, Plus } from "lucide-react";
 import { ProgressRing } from "@/components/motion/progress-ring";
-import { Button } from "@/components/ui/button";
+import { NumberTicker } from "@/components/ui/number-ticker";
+import { MagicCard } from "@/components/ui/magic-card";
+import { ShimmerButton } from "@/components/ui/shimmer-button";
 
 interface DueBannerProps {
   totalDue: number;
@@ -22,7 +24,7 @@ export function DueBanner({
   nextDueLessonTitle,
 }: DueBannerProps) {
   return (
-    <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6 paper-shadow">
+    <MagicCard className="p-5 sm:p-6">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <ProgressRing
@@ -36,12 +38,13 @@ export function DueBanner({
             {totalDue > 0 ? (
               <>
                 <h2 className="font-display text-2xl font-semibold text-ink tabular-nums">
-                  {totalDue} card{totalDue === 1 ? "" : "s"} due today
+                  <NumberTicker value={totalDue} /> flashcard
+                  {totalDue === 1 ? "" : "s"} due today
                 </h2>
                 <p className="mt-0.5 text-sm text-ink-secondary">
                   {nextDueLessonTitle
                     ? `Up next: ${nextDueLessonTitle}`
-                    : "Stay on your FSRS curve with a quick 3-minute session."}
+                    : "A short review session keeps these fresh."}
                 </p>
               </>
             ) : (
@@ -54,8 +57,8 @@ export function DueBanner({
                 </div>
                 <p className="mt-0.5 text-sm text-ink-secondary tabular-nums">
                   {totalCards > 0
-                    ? `${totalCards} flashcards tracked across your local library.`
-                    : "Create your first lesson from notes or a PDF to begin."}
+                    ? `${totalCards} flashcards tracked in your library.`
+                    : "Create your first lesson from notes or a PDF to get started."}
                 </p>
               </>
             )}
@@ -65,21 +68,21 @@ export function DueBanner({
         <div className="flex flex-wrap items-center gap-2.5">
           {totalDue > 0 && nextDueLessonId ? (
             <Link href={`/lessons/${nextDueLessonId}/review`}>
-              <Button size="md">
+              <ShimmerButton size="md">
                 <Play className="h-4 w-4 fill-current" />
-                <span>Start Due Review</span>
-              </Button>
+                <span>Review due flashcards</span>
+              </ShimmerButton>
             </Link>
           ) : (
             <Link href="/new">
-              <Button size="md">
-                <Sparkles className="h-4 w-4" />
-                <span>Create Lesson</span>
-              </Button>
+              <ShimmerButton size="md">
+                <Plus className="h-4 w-4" />
+                <span>Create lesson</span>
+              </ShimmerButton>
             </Link>
           )}
         </div>
       </div>
-    </section>
+    </MagicCard>
   );
 }

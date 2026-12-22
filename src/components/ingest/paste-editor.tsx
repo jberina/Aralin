@@ -43,7 +43,7 @@ export function PasteEditor({ value, onChange, disabled }: PasteEditorProps) {
         <div className="text-ink-muted">
           {overCap ? (
             <span className="text-danger">
-              Exceeds 15k words — text beyond the cap will be trimmed cleanly.
+              Over the 15,000 word cap. Extra text will be trimmed cleanly.
             </span>
           ) : tooShort ? (
             <span className="text-highlight">

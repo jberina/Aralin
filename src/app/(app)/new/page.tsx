@@ -9,7 +9,6 @@ import {
   Clock,
   FileUp,
   Languages,
-  Sparkles,
   Type,
 } from "lucide-react";
 import type {
@@ -23,6 +22,7 @@ import type {
 import { getDefaultLanguage, saveFullLessonBundle } from "@/lib/db/repository";
 import { createNewFlashcard } from "@/lib/fsrs/scheduler";
 import { countWords, MIN_WORD_COUNT } from "@/lib/ingest/chunker";
+import { getAiRequestHeaders } from "@/lib/ai/client-key";
 import { SAMPLE_LESSON_BUNDLES } from "@/data/sample-lessons";
 import { Dropzone } from "@/components/ingest/dropzone";
 import { PasteEditor } from "@/components/ingest/paste-editor";
@@ -32,6 +32,8 @@ import {
 } from "@/components/ingest/generation-stepper";
 import { PageTransition } from "@/components/motion/page-transition";
 import { AnimatedTabs } from "@/components/motion/animated-tabs";
+import { SegmentedControl } from "@/components/motion/segmented-control";
+import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import type { QuotaResponse } from "@/components/layout/quota-badge";
@@ -55,7 +57,10 @@ export default function NewLessonPage() {
 
   useEffect(() => {
     void getDefaultLanguage().then((lang) => setLanguage(lang));
-    void fetch("/api/quota", { cache: "no-store" })
+    void fetch("/api/quota", {
+      cache: "no-store",
+      headers: getAiRequestHeaders(),
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: QuotaResponse | null) => {
         if (data) setQuota(data);
@@ -65,7 +70,6 @@ export default function NewLessonPage() {
 
   const isRunning = stage !== "idle";
   const quotaDepleted = quota !== null && quota.remaining === 0;
-  const aiUnconfigured = quota !== null && quota.aiConfigured === false;
 
   const canSubmit =
     !isRunning &&
@@ -83,7 +87,6 @@ export default function NewLessonPage() {
     setStage("parsing");
 
     try {
-      // Step 1: Ingest (extract + deterministic chunking + signed single-lesson quota token)
       let ingestRes: Response;
       if (mode === "upload" && file) {
         const fd = new FormData();
@@ -91,12 +94,13 @@ export default function NewLessonPage() {
         if (title.trim()) fd.append("title", title.trim());
         ingestRes = await fetch("/api/ingest", {
           method: "POST",
+          headers: getAiRequestHeaders(),
           body: fd,
         });
       } else {
         ingestRes = await fetch("/api/ingest", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getAiRequestHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
             text: pastedText,
             title: title.trim() || undefined,
@@ -133,12 +137,14 @@ export default function NewLessonPage() {
       setParsedChunkCount(chunks.length);
 
       const lessonId = `lesson-${crypto.randomUUID().slice(0, 12)}`;
+      const jsonHeaders = getAiRequestHeaders({
+        "Content-Type": "application/json",
+      });
 
-      // Step 2: Generate Citation-Linked Summary
       setStage("summary");
       const summaryRes = await fetch("/api/generate/summary", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: jsonHeaders,
         body: JSON.stringify({
           generationToken,
           language,
@@ -149,16 +155,15 @@ export default function NewLessonPage() {
       const summaryData = await summaryRes.json();
       if (!summaryRes.ok) {
         throw new Error(
-          summaryData.error || "Failed to generate citation-linked summary."
+          summaryData.error || "Could not build the summary."
         );
       }
       const summary = summaryData.summary as LessonSummary;
 
-      // Step 3: Generate Active-Recall Flashcards
       setStage("flashcards");
       const cardsRes = await fetch("/api/generate/flashcards", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: jsonHeaders,
         body: JSON.stringify({
           generationToken,
           language,
@@ -168,7 +173,7 @@ export default function NewLessonPage() {
       });
       const cardsData = await cardsRes.json();
       if (!cardsRes.ok) {
-        throw new Error(cardsData.error || "Failed to generate flashcards.");
+        throw new Error(cardsData.error || "Could not build the flashcards.");
       }
       const rawCards = cardsData.cards as Array<{
         front: string;
@@ -176,11 +181,10 @@ export default function NewLessonPage() {
         sourceIds: string[];
       }>;
 
-      // Step 4: Generate MCQ + Rubric Short-Answer Quiz
       setStage("quiz");
       const quizRes = await fetch("/api/generate/quiz", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: jsonHeaders,
         body: JSON.stringify({
           generationToken,
           lessonId,
@@ -191,11 +195,10 @@ export default function NewLessonPage() {
       });
       const quizData = await quizRes.json();
       if (!quizRes.ok) {
-        throw new Error(quizData.error || "Failed to generate quiz items.");
+        throw new Error(quizData.error || "Could not build the quiz.");
       }
       const quizQuestions = quizData.questions as QuizQuestion[];
 
-      // Step 5: Persist entire bundle locally in IndexedDB via Dexie
       setStage("saving");
       const now = new Date();
       const nowIso = now.toISOString();
@@ -229,8 +232,8 @@ export default function NewLessonPage() {
       });
 
       toast({
-        title: "Lesson ready!",
-        description: `Created ${flashcards.length} FSRS flashcards and ${quizQuestions.length} quiz items.`,
+        title: "Lesson ready",
+        description: `Created ${flashcards.length} flashcards and ${quizQuestions.length} quiz items.`,
         tone: "success",
       });
 
@@ -240,7 +243,7 @@ export default function NewLessonPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "Something went wrong while generating your lesson.";
+          : "Something went wrong while creating your lesson.";
       setErrorMessage(message);
     }
   };
@@ -249,34 +252,34 @@ export default function NewLessonPage() {
     <PageTransition className="mx-auto max-w-3xl px-4 py-7 sm:px-6 sm:py-10">
       <div className="space-y-2">
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-ink">
-          New Study Lesson
+          New study lesson
         </h1>
         <p className="text-sm text-ink-secondary leading-relaxed">
-          Upload a PDF, TXT, or Markdown handout — or paste your notes directly.
-          Aralin builds a citation-linked summary, FSRS flashcards, and rubric
-          quiz saved straight to your device.
+          Upload a PDF, TXT, or Markdown handout, or paste your class notes
+          below. Aralin builds a cited summary, flashcards, and a practice quiz
+          saved right on your device.
         </p>
       </div>
 
-      {/* Quota Exhausted Banner */}
+      {/* Daily Quota Banner */}
       {quotaDepleted && quota && (
         <div className="mt-6 rounded-2xl border border-danger-border bg-danger-soft/65 p-5 space-y-3">
           <div className="flex items-start gap-3">
             <Clock className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
             <div className="space-y-1">
               <p className="font-semibold text-sm text-ink">
-                Daily guest generation limit reached ({quota.used}/{quota.limit})
+                Daily lesson limit reached ({quota.used}/{quota.limit})
               </p>
               <p className="text-xs leading-relaxed text-ink-secondary">
-                Your guest quota resets at{" "}
+                Your quota resets at{" "}
                 <span className="font-mono font-medium text-ink">
                   {new Date(quota.resetAt).toLocaleTimeString([], {
                     hour: "2-digit",
                     minute: "2-digit",
                   })}
                 </span>{" "}
-                local time. Meanwhile, you can explore the full interactive
-                sample lessons with zero API cost.
+                local time. You can still study both built-in sample lessons
+                anytime.
               </p>
             </div>
           </div>
@@ -293,38 +296,7 @@ export default function NewLessonPage() {
         </div>
       )}
 
-      {/* Server AI Key Notice (for local/unconfigured environments) */}
-      {aiUnconfigured && !quotaDepleted && (
-        <div className="mt-6 rounded-2xl border border-highlight/35 bg-highlight-soft/65 p-4 text-xs leading-relaxed text-ink">
-          <p className="font-semibold">
-            Demo mode — Gemini API key not set on server yet
-          </p>
-          <p className="mt-1 text-ink-secondary">
-            To run live AI generation, set{" "}
-            <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px]">
-              GOOGLE_GENERATIVE_AI_API_KEY
-            </code>{" "}
-            in <code className="font-mono">.env.local</code>. You can still try
-            every workspace feature right now in the{" "}
-            <Link
-              href={`/lessons/${SAMPLE_LESSON_BUNDLES[0].lesson.id}`}
-              className="font-semibold text-accent-ink underline"
-            >
-              English sample
-            </Link>{" "}
-            or{" "}
-            <Link
-              href={`/lessons/${SAMPLE_LESSON_BUNDLES[1].lesson.id}`}
-              className="font-semibold text-accent-ink underline"
-            >
-              Filipino sample
-            </Link>
-            .
-          </p>
-        </div>
-      )}
-
-      {/* Active Generation Stepper OR Form */}
+      {/* Active Stepper or Form */}
       <div className="mt-7">
         {isRunning ? (
           <GenerationStepper stage={stage} chunkCount={parsedChunkCount} />
@@ -340,7 +312,7 @@ export default function NewLessonPage() {
                   htmlFor="lesson-title"
                   className="block text-xs font-semibold text-ink-secondary"
                 >
-                  Lesson Title (optional)
+                  Lesson title (optional)
                 </label>
                 <input
                   id="lesson-title"
@@ -348,7 +320,7 @@ export default function NewLessonPage() {
                   maxLength={110}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Auto-detected from your notes if left blank"
+                  placeholder="Detected from your notes if left blank"
                   className="w-full rounded-xl border border-border bg-bg/60 px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:bg-surface focus:outline-none"
                 />
               </div>
@@ -356,35 +328,20 @@ export default function NewLessonPage() {
               <div className="space-y-1.5">
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-ink-secondary">
                   <Languages className="h-3.5 w-3.5 text-accent" />
-                  Output Language
+                  Output language
                 </span>
-                <div
-                  role="radiogroup"
-                  aria-label="Output language"
-                  className="inline-flex h-[42px] items-center rounded-xl border border-border bg-bg/60 p-1"
-                >
-                  {(
-                    [
-                      { code: "en", label: "English (EN)" },
-                      { code: "fil", label: "Filipino (FIL)" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.code}
-                      type="button"
-                      role="radio"
-                      aria-checked={language === opt.code}
-                      onClick={() => setLanguage(opt.code)}
-                      className={`h-full rounded-lg px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
-                        language === opt.code
-                          ? "bg-accent text-white shadow-xs"
-                          : "text-ink-secondary hover:text-ink"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedControl
+                  ariaLabel="Output language"
+                  layoutId="new-lesson-language"
+                  size="md"
+                  value={language}
+                  onChange={setLanguage}
+                  className="h-[42px]"
+                  options={[
+                    { value: "en", label: "English (EN)" },
+                    { value: "fil", label: "Filipino (FIL)" },
+                  ]}
+                />
               </div>
             </div>
 
@@ -397,12 +354,12 @@ export default function NewLessonPage() {
                 tabs={[
                   {
                     id: "paste",
-                    label: "Paste Notes",
+                    label: "Paste notes",
                     icon: <Type className="h-4 w-4" />,
                   },
                   {
                     id: "upload",
-                    label: "Upload PDF / TXT / MD",
+                    label: "Upload PDF, TXT, or MD",
                     icon: <FileUp className="h-4 w-4" />,
                   },
                 ]}
@@ -432,14 +389,14 @@ export default function NewLessonPage() {
 
             <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-ink-muted">
-                Counts as <strong>1 lesson</strong> toward your daily guest quota
-                (summary + flashcards + quiz included).
+                Counts as <strong>1 lesson</strong> toward your daily limit
+                (summary, flashcards, and quiz included).
               </p>
 
-              <Button type="submit" size="lg" disabled={!canSubmit}>
-                <Sparkles className="h-4 w-4" />
-                <span>Generate Study Lesson</span>
-              </Button>
+              <ShimmerButton type="submit" size="lg" disabled={!canSubmit}>
+                <span>Create study lesson</span>
+                <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </ShimmerButton>
             </div>
           </form>
         )}

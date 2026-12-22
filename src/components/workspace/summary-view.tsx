@@ -22,10 +22,10 @@ export function SummaryView({
     return (
       <div className="rounded-2xl border border-dashed border-border bg-surface p-10 text-center">
         <p className="font-display text-lg text-ink">
-          No summary has been generated for this lesson yet.
+          No summary has been created for this lesson yet.
         </p>
         <p className="mt-1 text-sm text-ink-secondary">
-          Upload or paste study notes in New Lesson to generate a citation-linked summary.
+          Upload or paste study notes in New lesson to build a cited summary.
         </p>
       </div>
     );
@@ -34,23 +34,22 @@ export function SummaryView({
   const copy =
     language === "fil"
       ? {
-          tldr: "Buod (TL;DR)",
-          sections: "Mga Pangunahing Konsepto",
-          definitions: "Mga Susing Termino at Kahulugan",
-          takeaways: "Mahahalagang Paalala sa Pagsusulit",
+          tldr: "Buod",
+          sections: "Mga pangunahing konsepto",
+          definitions: "Mga susing termino at kahulugan",
+          takeaways: "Mga paalala sa pagsusulit",
           citeHint: "Pindutin ang alinmang [s#] upang makita ang pinagmulang talata.",
         }
       : {
-          tldr: "Overview (TL;DR)",
-          sections: "Key Concepts & Breakdown",
-          definitions: "Key Terms & Definitions",
-          takeaways: "High-Yield Exam Takeaways",
-          citeHint: "Click any [s#] tag to jump straight to its source passage.",
+          tldr: "Overview",
+          sections: "Main concepts",
+          definitions: "Terms and definitions",
+          takeaways: "Exam notes",
+          citeHint: "Click any [s#] tag to jump to its source passage.",
         };
 
   return (
     <div className="space-y-8 pb-8 max-w-[74ch]">
-      {/* TL;DR Overview */}
       <section className="rounded-2xl border border-border bg-surface-subtle/75 p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-accent-ink">
@@ -68,13 +67,12 @@ export function SummaryView({
         </p>
       </section>
 
-      {/* Structured Sections */}
-      <section className="space-y-6">
+      <section className="space-y-5">
         <h2 className="font-display text-2xl font-semibold tracking-[-0.015em] text-ink">
           {copy.sections}
         </h2>
 
-        <div className="space-y-6">
+        <div className="space-y-5">
           {summary.sections.map((section, idx) => (
             <div
               key={`${section.title}-${idx}`}
@@ -116,7 +114,6 @@ export function SummaryView({
         </div>
       </section>
 
-      {/* Key Definitions */}
       {summary.definitions.length > 0 && (
         <section className="space-y-4">
           <div className="flex items-center gap-2">
@@ -156,7 +153,6 @@ export function SummaryView({
         </section>
       )}
 
-      {/* High-Yield Exam Takeaways */}
       {summary.examTakeaways.length > 0 && (
         <section className="rounded-2xl border border-highlight/35 bg-highlight-soft/55 p-5 sm:p-6">
           <div className="flex items-center gap-2 text-ink">

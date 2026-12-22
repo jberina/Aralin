@@ -4,8 +4,8 @@ import React, { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   CheckCircle2,
+  CheckSquare,
   XCircle,
-  Sparkles,
   Loader2,
   ClipboardCheck,
   History,
@@ -19,6 +19,7 @@ import type {
   SourceChunk,
 } from "@/lib/db/types";
 import { saveQuizAttempt } from "@/lib/db/repository";
+import { getAiRequestHeaders } from "@/lib/ai/client-key";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CitationPill } from "./citation-pill";
@@ -65,7 +66,6 @@ export function QuizView({
     [questions]
   );
 
-  // Compute live quiz completion & average score
   const stats = useMemo(() => {
     let answered = 0;
     let totalScore = 0;
@@ -86,7 +86,13 @@ export function QuizView({
       total: questions.length,
       avgScore: answered > 0 ? Math.round(totalScore / answered) : null,
     };
-  }, [mcqQuestions, shortAnswerQuestions, selectedMcq, gradeResults, questions.length]);
+  }, [
+    mcqQuestions,
+    shortAnswerQuestions,
+    selectedMcq,
+    gradeResults,
+    questions.length,
+  ]);
 
   const handleSelectMcq = async (question: QuizQuestion, optionIndex: number) => {
     if (selectedMcq[question.id] !== undefined) return;
@@ -123,7 +129,7 @@ export function QuizView({
         description:
           language === "fil"
             ? "Maglagay ng kahit isang kumpletong pangungusap bago ipa-grade."
-            : "Enter at least a short sentence so the rubric grader can evaluate key points.",
+            : "Write at least a short sentence so your answer can be checked against the rubric.",
         tone: "error",
       });
       return;
@@ -136,7 +142,7 @@ export function QuizView({
       );
       const res = await fetch("/api/grade", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAiRequestHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           questionPrompt: question.prompt,
           modelAnswer: question.modelAnswer ?? "",
@@ -193,7 +199,8 @@ export function QuizView({
         <ClipboardCheck className="mx-auto h-7 w-7 text-ink-muted" />
         <p className="mt-3 font-display text-lg text-ink">No quiz items yet</p>
         <p className="mt-1 text-sm text-ink-secondary">
-          Create a lesson to generate conceptual MCQ and rubric-graded short-answer questions.
+          Create a lesson to generate multiple-choice and rubric-graded short
+          answers.
         </p>
       </div>
     );
@@ -205,7 +212,7 @@ export function QuizView({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 sm:px-5 paper-shadow">
         <div>
           <h2 className="font-display text-xl font-semibold text-ink">
-            {language === "fil" ? "Pagsasanay at Rubric Quiz" : "Comprehension & Rubric Quiz"}
+            {language === "fil" ? "Pagsasanay at Quiz" : "Practice quiz"}
           </h2>
           <p className="text-xs text-ink-secondary tabular-nums mt-0.5">
             {stats.answered}/{stats.total} answered this session
@@ -221,7 +228,9 @@ export function QuizView({
               onClick={() => setShowHistory((s) => !s)}
             >
               <History className="h-3.5 w-3.5" />
-              <span>{showHistory ? "Hide History" : `History (${attempts.length})`}</span>
+              <span>
+                {showHistory ? "Hide history" : `History (${attempts.length})`}
+              </span>
             </Button>
           )}
           {stats.answered > 0 && (
@@ -245,7 +254,7 @@ export function QuizView({
           >
             <div className="rounded-2xl border border-border bg-surface-subtle/60 p-4 space-y-2.5">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
-                Recent Attempts
+                Recent attempts
               </h3>
               <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
                 {[...attempts]
@@ -267,7 +276,10 @@ export function QuizView({
                             {q?.prompt ?? "Quiz question"}
                           </p>
                           <p className="text-ink-muted">
-                            {att.type === "mcq" ? "Multiple Choice" : "Short Answer"} ·{" "}
+                            {att.type === "mcq"
+                              ? "Multiple choice"
+                              : "Short answer"}{" "}
+                            ·{" "}
                             {new Date(att.createdAt).toLocaleString([], {
                               month: "short",
                               day: "numeric",
@@ -293,8 +305,8 @@ export function QuizView({
         <section className="space-y-4">
           <h3 className="font-display text-xl font-semibold text-ink">
             {language === "fil"
-              ? "Maramihang Pagpipilian (MCQ)"
-              : "Multiple Choice"}
+              ? "Maramihang pagpipilian"
+              : "Multiple choice"}
           </h3>
 
           <div className="space-y-4">
@@ -410,13 +422,13 @@ export function QuizView({
           <div>
             <h3 className="font-display text-xl font-semibold text-ink">
               {language === "fil"
-                ? "Maikling Sagot (May Rubric Grading)"
-                : "Short Answer with Rubric Grading"}
+                ? "Maikling sagot na may rubric"
+                : "Short answer with rubric grading"}
             </h3>
             <p className="mt-1 text-xs text-ink-secondary">
               {isSample
-                ? "Sample lesson responses are evaluated locally against the rubric with zero API calls."
-                : "Write in your own words — Aralin checks your explanation against each key rubric point."}
+                ? "Sample responses are graded locally against the rubric."
+                : "Write in your own words. Aralin checks your explanation against each point in the rubric."}
             </p>
           </div>
 
@@ -486,9 +498,9 @@ export function QuizView({
                         </>
                       ) : (
                         <>
-                          <Sparkles className="h-3.5 w-3.5" />
+                          <CheckSquare className="h-3.5 w-3.5" />
                           <span>
-                            {result ? "Re-grade Answer" : "Grade Against Rubric"}
+                            {result ? "Re-grade answer" : "Check against rubric"}
                           </span>
                         </>
                       )}
@@ -511,19 +523,20 @@ export function QuizView({
                             </p>
                             <span className="font-mono text-[11px] text-ink-muted">
                               {result.gradedBy === "ai"
-                                ? "AI Rubric Grader"
-                                : "Local Rubric Grader"}
+                                ? "AI rubric grader"
+                                : "Local rubric grader"}
                             </span>
                           </div>
 
                           <div className="grid gap-3 sm:grid-cols-2">
                             <div className="rounded-lg border border-success-border/70 bg-success-soft/55 p-3">
                               <p className="text-xs font-semibold text-success">
-                                Matched Key Points ({result.matchedPoints.length})
+                                Matched points ({result.matchedPoints.length})
                               </p>
                               {result.matchedPoints.length === 0 ? (
                                 <p className="mt-1.5 text-xs text-ink-secondary">
-                                  None matched yet — review the missed points and try again.
+                                  None matched yet. Review the missed points and
+                                  try again.
                                 </p>
                               ) : (
                                 <ul className="mt-1.5 space-y-1.5">
@@ -542,11 +555,11 @@ export function QuizView({
 
                             <div className="rounded-lg border border-danger-border/70 bg-danger-soft/45 p-3">
                               <p className="text-xs font-semibold text-danger">
-                                Missed Key Points ({result.missedPoints.length})
+                                Missed points ({result.missedPoints.length})
                               </p>
                               {result.missedPoints.length === 0 ? (
                                 <p className="mt-1.5 text-xs text-ink-secondary">
-                                  All rubric points covered!
+                                  All rubric points covered.
                                 </p>
                               ) : (
                                 <ul className="mt-1.5 space-y-1.5">
@@ -568,8 +581,8 @@ export function QuizView({
                             <div className="rounded-lg border border-border bg-surface p-3 text-xs leading-relaxed text-ink-secondary">
                               <span className="font-semibold text-ink">
                                 {language === "fil"
-                                  ? "Halimbawang Sagot: "
-                                  : "Reference Answer: "}
+                                  ? "Halimbawang sagot: "
+                                  : "Reference answer: "}
                               </span>
                               {q.modelAnswer}
                               {q.sourceIds.length > 0 && (

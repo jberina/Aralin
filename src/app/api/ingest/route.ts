@@ -13,16 +13,8 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   try {
-    if (!isAiProviderConfigured()) {
-      return NextResponse.json(
-        {
-          error:
-            "GOOGLE_GENERATIVE_AI_API_KEY is not configured yet. Add your Gemini API key in .env.local to generate custom lessons, or explore the preloaded sample lessons with zero API cost.",
-          code: "AI_NOT_CONFIGURED",
-        },
-        { status: 503 }
-      );
-    }
+    const overrideKey = request.headers.get("x-gemini-api-key");
+    const aiMode = isAiProviderConfigured(overrideKey) ? "gemini" : "local";
 
     const contentType = request.headers.get("content-type") ?? "";
     let rawText = "";
@@ -67,20 +59,19 @@ export async function POST(request: NextRequest) {
     if (chunked.wordCount < MIN_WORD_COUNT || chunked.chunks.length === 0) {
       return NextResponse.json(
         {
-          error: `Please provide at least ${MIN_WORD_COUNT} words of study notes so Aralin can generate meaningful citations, flashcards, and quiz items.`,
+          error: `Add at least ${MIN_WORD_COUNT} words of notes so Aralin has enough material for citations, flashcards, and quiz questions.`,
           code: "TEXT_TOO_SHORT",
         },
         { status: 400 }
       );
     }
 
-    // Consume 1 daily guest lesson quota slot and issue signed generationToken
     const quotaCheck = await consumeLessonQuotaAndIssueToken(request);
     if (!quotaCheck.allowed) {
       return NextResponse.json(
         {
           error:
-            "You have reached today's guest generation limit. Explore the sample lessons anytime or come back after reset.",
+            "You have reached today's guest lesson limit. You can keep studying the sample lessons or return after midnight UTC.",
           code: "QUOTA_EXCEEDED",
           quota: quotaCheck.quota,
         },
@@ -96,6 +87,7 @@ export async function POST(request: NextRequest) {
       truncated: chunked.truncated,
       generationToken: quotaCheck.generationToken,
       quota: quotaCheck.quota,
+      provider: aiMode,
     });
 
     attachQuotaCookie(response, quotaCheck.cookieValue, quotaCheck.ttlSeconds);

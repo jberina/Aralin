@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { languageCodeSchema, sourceChunkSchema } from "@/lib/ai/schemas";
-import {
-  AiConfigurationError,
-  generateLessonSummary,
-} from "@/lib/ai/generate";
+import { generateLessonSummary } from "@/lib/ai/generate";
 import { verifyGenerationToken } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -37,23 +34,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: tokenCheck.reason }, { status: 403 });
     }
 
+    const overrideApiKey = request.headers.get("x-gemini-api-key");
     const summary = await generateLessonSummary(
       parsed.data.chunks,
       parsed.data.language,
-      parsed.data.title
+      parsed.data.title,
+      overrideApiKey
     );
 
     return NextResponse.json({ summary });
   } catch (err) {
-    if (err instanceof AiConfigurationError) {
-      return NextResponse.json({ error: err.message }, { status: 503 });
-    }
     return NextResponse.json(
       {
         error:
           err instanceof Error
             ? err.message
-            : "Failed to generate citation-linked summary.",
+            : "Failed to build citation-linked summary.",
       },
       { status: 500 }
     );

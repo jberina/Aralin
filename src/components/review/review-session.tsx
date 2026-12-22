@@ -202,7 +202,7 @@ export function ReviewSession({ lessonId }: ReviewSessionProps) {
         <div className="flex items-center gap-2.5 text-xs text-ink-muted">
           <span className="hidden sm:inline-flex items-center gap-1">
             <Keyboard className="h-3.5 w-3.5" />
-            <span>Space flip · 1–4 rate</span>
+            <span>Space to flip, 1 to 4 to rate</span>
           </span>
           <Badge variant="default" className="font-mono tabular-nums">
             {currentIndex + 1} / {queue.length}
@@ -250,7 +250,7 @@ export function ReviewSession({ lessonId }: ReviewSessionProps) {
                       {getCardStateLabel(card.state)}
                     </Badge>
                     <span className="font-mono text-[11px] text-ink-muted">
-                      ACTIVE RECALL
+                      FLASHCARD
                     </span>
                   </div>
 
@@ -294,7 +294,7 @@ export function ReviewSession({ lessonId }: ReviewSessionProps) {
                   </div>
 
                   <div className="flex items-center justify-between text-xs text-ink-muted">
-                    <span>Swipe left (Again) · right (Good) · or press 1–4</span>
+                    <span>Swipe left (Again), swipe right (Good), or press 1 to 4</span>
                     <span>Tap to flip back</span>
                   </div>
                 </div>

@@ -23,19 +23,18 @@ export async function POST(request: NextRequest) {
     const parsed = gradeRequestSchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Please provide a valid short-answer response to grade." },
+        { error: "Enter a short-answer response before grading." },
         { status: 400 }
       );
     }
 
-    // Sample lessons grade locally with 0 API calls and do not consume AI grade quota
     if (!parsed.data.isSample) {
       const limitCheck = await checkAndConsumeGradeQuota(request);
       if (!limitCheck.allowed) {
         return NextResponse.json(
           {
             error:
-              "You have reached today's short-answer grading quota. Please try again after midnight UTC.",
+              "You have reached today's short-answer grading quota. Try again after midnight UTC.",
             resetAt: limitCheck.resetAt,
           },
           { status: 429 }
@@ -43,7 +42,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const result = await gradeShortAnswer(parsed.data);
+    const overrideApiKey = request.headers.get("x-gemini-api-key");
+    const result = await gradeShortAnswer({
+      ...parsed.data,
+      overrideApiKey,
+    });
     return NextResponse.json(result);
   } catch (err) {
     return NextResponse.json(

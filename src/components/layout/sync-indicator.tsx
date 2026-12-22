@@ -22,8 +22,8 @@ export function SyncIndicator({ className }: { className?: string }) {
     <div
       title={
         online
-          ? "Saved locally in this browser (IndexedDB). Zero login required."
-          : "Offline mode active — all saved lessons and FSRS reviews remain available."
+          ? "Saved locally in this browser."
+          : "Offline mode active. All saved lessons and flashcards remain available."
       }
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-xs text-ink-secondary select-none",

@@ -12,6 +12,11 @@ import {
   lessonSummarySchema,
   quizResponseSchema,
 } from "./schemas";
+import {
+  buildLocalFlashcards,
+  buildLocalLessonSummary,
+  buildLocalQuiz,
+} from "./local-generator";
 import type {
   GradeResult,
   LanguageCode,
@@ -24,14 +29,6 @@ export class AiConfigurationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "AiConfigurationError";
-  }
-}
-
-function assertAiConfigured(): void {
-  if (!isAiProviderConfigured()) {
-    throw new AiConfigurationError(
-      "GOOGLE_GENERATIVE_AI_API_KEY is not configured on this server. Add your Gemini API key in .env.local to generate live lessons, or explore the zero-cost sample lessons."
-    );
   }
 }
 
@@ -57,15 +54,19 @@ export function sanitizeSourceIds(
 export async function generateLessonSummary(
   chunks: SourceChunk[],
   language: LanguageCode,
-  title?: string
+  title?: string,
+  overrideApiKey?: string | null
 ): Promise<LessonSummary> {
-  assertAiConfigured();
+  if (!isAiProviderConfigured(overrideApiKey)) {
+    return buildLocalLessonSummary(chunks, language, title);
+  }
+
   const validIds = new Set(chunks.map((c) => c.id));
   const fallbackId = chunks[0]?.id ?? "s1";
   const { system, prompt } = buildSummaryPrompt(chunks, language, title);
 
   const { output } = await generateText({
-    model: getStudyModel(),
+    model: getStudyModel(overrideApiKey),
     output: Output.object({ schema: lessonSummarySchema }),
     system,
     prompt,
@@ -73,7 +74,7 @@ export async function generateLessonSummary(
   });
 
   if (!output) {
-    throw new Error("The AI model returned an empty summary payload.");
+    return buildLocalLessonSummary(chunks, language, title);
   }
 
   return {
@@ -100,15 +101,19 @@ export async function generateLessonSummary(
 export async function generateLessonFlashcards(
   chunks: SourceChunk[],
   language: LanguageCode,
-  title?: string
+  title?: string,
+  overrideApiKey?: string | null
 ): Promise<Array<{ front: string; back: string; sourceIds: string[] }>> {
-  assertAiConfigured();
+  if (!isAiProviderConfigured(overrideApiKey)) {
+    return buildLocalFlashcards(chunks, language);
+  }
+
   const validIds = new Set(chunks.map((c) => c.id));
   const fallbackId = chunks[0]?.id ?? "s1";
   const { system, prompt } = buildFlashcardsPrompt(chunks, language, title);
 
   const { output } = await generateText({
-    model: getStudyModel(),
+    model: getStudyModel(overrideApiKey),
     output: Output.object({ schema: flashcardsResponseSchema }),
     system,
     prompt,
@@ -116,7 +121,7 @@ export async function generateLessonFlashcards(
   });
 
   if (!output) {
-    throw new Error("The AI model returned an empty flashcards payload.");
+    return buildLocalFlashcards(chunks, language);
   }
 
   return output.cards.map((card) => ({
@@ -130,15 +135,19 @@ export async function generateLessonQuiz(
   chunks: SourceChunk[],
   language: LanguageCode,
   lessonId: string,
-  title?: string
+  title?: string,
+  overrideApiKey?: string | null
 ): Promise<QuizQuestion[]> {
-  assertAiConfigured();
+  if (!isAiProviderConfigured(overrideApiKey)) {
+    return buildLocalQuiz(chunks, language, lessonId);
+  }
+
   const validIds = new Set(chunks.map((c) => c.id));
   const fallbackId = chunks[0]?.id ?? "s1";
   const { system, prompt } = buildQuizPrompt(chunks, language, title);
 
   const { output } = await generateText({
-    model: getStudyModel(),
+    model: getStudyModel(overrideApiKey),
     output: Output.object({ schema: quizResponseSchema }),
     system,
     prompt,
@@ -146,7 +155,7 @@ export async function generateLessonQuiz(
   });
 
   if (!output) {
-    throw new Error("The AI model returned an empty quiz payload.");
+    return buildLocalQuiz(chunks, language, lessonId);
   }
 
   const mcqs: QuizQuestion[] = output.mcq.map((item, idx) => ({
@@ -178,7 +187,7 @@ const STOP_WORDS = new Set([
   "the", "and", "for", "that", "this", "with", "from", "into", "their", "which",
   "where", "when", "what", "while", "through", "about", "because", "there", "these",
   "those", "being", "have", "been", "were", "does", "done", "also", "more", "than",
-  "such", "only", "back", "into", "over", "each", "they", "them", "then", "will",
+  "such", "only", "back", "over", "each", "they", "them", "then", "will",
   "ang", "mga", "nang", "kung", "dahil", "upang", "bilang", "hindi", "para", "mula",
   "ito", "iyan", "iyon", "nila", "niya", "siya", "sila", "kami", "tayo", "kayo",
   "isang", "nito", "naman", "kaya", "habang", "bago", "matapos", "saan", "alin",
@@ -194,10 +203,6 @@ function extractKeyTokens(text: string): string[] {
     .filter((tok) => tok.length >= 3 && !STOP_WORDS.has(tok));
 }
 
-/**
- * Deterministic zero-API-cost rubric evaluator used for sample demo lessons
- * and offline/no-key graceful fallback.
- */
 export function gradeShortAnswerLocally(params: {
   rubricPoints: string[];
   studentAnswer: string;
@@ -240,25 +245,23 @@ export function gradeShortAnswerLocally(params: {
   let feedback: string;
   if (params.language === "fil") {
     if (score === 100) {
-      feedback =
-        "Mahusay! Nasaklaw ng iyong paliwanag ang lahat ng pangunahing punto sa rubric.";
+      feedback = "Nasaklaw ng iyong paliwanag ang lahat ng punto sa rubric.";
     } else if (score >= 60) {
       feedback =
-        "Magandang simula! Nakuha mo ang ilan sa mga susing punto — idagdag ang mga kulang na bahagi sa ibaba para sa buong marka.";
+        "Nakuha mo ang ilan sa mga susing punto. Idagdag ang mga kulang na bahagi sa ibaba para sa buong marka.";
     } else {
       feedback =
-        "Balikan ang pinagmulang talata at isama ang mga kulang na susing punto upang mas mapatatag ang iyong sagot.";
+        "Balikan ang pinagmulang talata at isama ang mga kulang na punto sa iyong susunod na sagot.";
     }
   } else {
     if (score === 100) {
-      feedback =
-        "Strong explanation — you covered every key concept on the rubric clearly.";
+      feedback = "Clear answer. You covered every point on the rubric.";
     } else if (score >= 60) {
       feedback =
-        "Solid progress! You hit core ideas from the rubric — incorporate the missed points below to tighten your answer.";
+        "Good start. Add the missed points below to round out your explanation.";
     } else {
       feedback =
-        "Good attempt. Review the linked source passages and weave the missed rubric points into your next revision.";
+        "Check the linked source passages and include the missed points below when you try again.";
     }
   }
 
@@ -279,9 +282,9 @@ export async function gradeShortAnswer(params: {
   language: LanguageCode;
   isSample?: boolean;
   supportingChunks?: SourceChunk[];
+  overrideApiKey?: string | null;
 }): Promise<GradeResult> {
-  // Always keep sample lessons at 0 API cost, and gracefully fall back if no API key is set
-  if (params.isSample || !isAiProviderConfigured()) {
+  if (params.isSample || !isAiProviderConfigured(params.overrideApiKey)) {
     return gradeShortAnswerLocally({
       rubricPoints: params.rubricPoints,
       studentAnswer: params.studentAnswer,
@@ -291,7 +294,7 @@ export async function gradeShortAnswer(params: {
 
   const { system, prompt } = buildGradePrompt(params);
   const { output } = await generateText({
-    model: getStudyModel(),
+    model: getStudyModel(params.overrideApiKey),
     output: Output.object({ schema: gradeResponseSchema }),
     system,
     prompt,
