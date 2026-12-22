@@ -140,7 +140,7 @@ export default function DashboardPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search lessons..."
-            className="w-full rounded-xl border border-border bg-surface py-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            className="w-full rounded-xl border border-border bg-surface py-2.5 sm:py-2 pl-9 pr-3 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
           />
         </div>
 

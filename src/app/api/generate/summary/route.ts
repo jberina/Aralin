@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { languageCodeSchema, sourceChunkSchema } from "@/lib/ai/schemas";
-import { generateLessonSummary } from "@/lib/ai/generate";
+import { AiConfigurationError, generateLessonSummary } from "@/lib/ai/generate";
+import { extractGeminiCredentialsFromHeaders } from "@/lib/ai/provider";
 import { verifyGenerationToken } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -34,16 +35,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: tokenCheck.reason }, { status: 403 });
     }
 
-    const overrideApiKey = request.headers.get("x-gemini-api-key");
+    const creds = extractGeminiCredentialsFromHeaders(request.headers);
     const summary = await generateLessonSummary(
       parsed.data.chunks,
       parsed.data.language,
       parsed.data.title,
-      overrideApiKey
+      creds
     );
 
     return NextResponse.json({ summary });
   } catch (err) {
+    if (err instanceof AiConfigurationError) {
+      return NextResponse.json({ error: err.message }, { status: 401 });
+    }
     return NextResponse.json(
       {
         error:

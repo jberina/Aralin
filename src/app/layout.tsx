@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { ToastProvider } from "@/components/ui/toast";
+import { GeminiAccountProvider } from "@/components/auth/gemini-account-provider";
 
 const newsreader = localFont({
   src: [
@@ -36,6 +37,16 @@ const jetbrains = localFont({
   variable: "--font-jetbrains",
   display: "swap",
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf9f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#161614" },
+  ],
+};
 
 export const metadata: Metadata = {
   title: {
@@ -76,9 +87,11 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-dvh bg-bg text-ink antialiased">
+      <body className="min-h-dvh bg-bg text-ink antialiased overflow-x-clip">
         <ThemeProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <GeminiAccountProvider>{children}</GeminiAccountProvider>
+          </ToastProvider>
         </ThemeProvider>
       </body>
     </html>

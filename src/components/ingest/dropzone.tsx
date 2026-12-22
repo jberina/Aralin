@@ -81,7 +81,7 @@ export function Dropzone({ file, onFileChange, disabled }: DropzoneProps) {
           }
         }}
         className={cn(
-          "relative flex min-h-[220px] flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-colors select-none",
+          "relative flex min-h-[176px] sm:min-h-[220px] flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 sm:p-8 text-center transition-colors select-none",
           disabled
             ? "cursor-not-allowed opacity-60 border-border bg-surface-subtle/50"
             : dragging

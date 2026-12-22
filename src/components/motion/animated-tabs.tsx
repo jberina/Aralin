@@ -30,7 +30,7 @@ export function AnimatedTabs<T extends string>({
     <div
       role="tablist"
       className={cn(
-        "inline-flex items-center gap-1 border-b border-border w-full",
+        "flex items-center gap-1 border-b border-border w-full overflow-x-auto",
         className
       )}
     >
@@ -44,7 +44,7 @@ export function AnimatedTabs<T extends string>({
             aria-selected={isActive}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "relative inline-flex items-center gap-2 px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer select-none",
+              "relative inline-flex shrink-0 whitespace-nowrap items-center gap-2 px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer select-none touch-manipulation",
               isActive
                 ? "text-ink"
                 : "text-ink-muted hover:text-ink-secondary"

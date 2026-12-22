@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { languageCodeSchema, sourceChunkSchema } from "@/lib/ai/schemas";
 import { gradeShortAnswer } from "@/lib/ai/generate";
+import { extractGeminiCredentialsFromHeaders } from "@/lib/ai/provider";
 import { checkAndConsumeGradeQuota } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -42,10 +43,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const overrideApiKey = request.headers.get("x-gemini-api-key");
+    const creds = extractGeminiCredentialsFromHeaders(request.headers);
     const result = await gradeShortAnswer({
       ...parsed.data,
-      overrideApiKey,
+      creds,
     });
     return NextResponse.json(result);
   } catch (err) {

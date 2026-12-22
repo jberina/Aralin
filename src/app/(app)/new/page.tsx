@@ -8,7 +8,9 @@ import {
   ArrowRight,
   Clock,
   FileUp,
+  KeyRound,
   Languages,
+  SlidersHorizontal,
   Type,
 } from "lucide-react";
 import type {
@@ -24,6 +26,7 @@ import { createNewFlashcard } from "@/lib/fsrs/scheduler";
 import { countWords, MIN_WORD_COUNT } from "@/lib/ingest/chunker";
 import { getAiRequestHeaders } from "@/lib/ai/client-key";
 import { SAMPLE_LESSON_BUNDLES } from "@/data/sample-lessons";
+import { useGeminiAccount } from "@/components/auth/gemini-account-provider";
 import { Dropzone } from "@/components/ingest/dropzone";
 import { PasteEditor } from "@/components/ingest/paste-editor";
 import {
@@ -33,8 +36,10 @@ import {
 import { PageTransition } from "@/components/motion/page-transition";
 import { AnimatedTabs } from "@/components/motion/animated-tabs";
 import { SegmentedControl } from "@/components/motion/segmented-control";
+import { MagicCard } from "@/components/ui/magic-card";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import type { QuotaResponse } from "@/components/layout/quota-badge";
 
@@ -43,6 +48,13 @@ type InputMode = "paste" | "upload";
 export default function NewLessonPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const {
+    ready: authReady,
+    connected,
+    selectedModel,
+    models,
+    openConnectDialog,
+  } = useGeminiAccount();
 
   const [mode, setMode] = useState<InputMode>("paste");
   const [title, setTitle] = useState("");
@@ -66,12 +78,13 @@ export default function NewLessonPage() {
         if (data) setQuota(data);
       })
       .catch(() => {});
-  }, []);
+  }, [connected, selectedModel]);
 
   const isRunning = stage !== "idle";
   const quotaDepleted = quota !== null && quota.remaining === 0;
 
   const canSubmit =
+    connected &&
     !isRunning &&
     !quotaDepleted &&
     (mode === "upload"
@@ -80,6 +93,10 @@ export default function NewLessonPage() {
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!connected) {
+      openConnectDialog();
+      return;
+    }
     if (!canSubmit) return;
 
     setErrorMessage(null);
@@ -110,6 +127,9 @@ export default function NewLessonPage() {
 
       const ingestData = await ingestRes.json();
       if (!ingestRes.ok) {
+        if (ingestRes.status === 401) {
+          openConnectDialog();
+        }
         if (ingestData.quota) {
           setQuota((prev) => ({ ...(prev ?? {}), ...ingestData.quota }));
         }
@@ -154,9 +174,7 @@ export default function NewLessonPage() {
       });
       const summaryData = await summaryRes.json();
       if (!summaryRes.ok) {
-        throw new Error(
-          summaryData.error || "Could not build the summary."
-        );
+        throw new Error(summaryData.error || "Could not build the summary.");
       }
       const summary = summaryData.summary as LessonSummary;
 
@@ -233,7 +251,7 @@ export default function NewLessonPage() {
 
       toast({
         title: "Lesson ready",
-        description: `Created ${flashcards.length} flashcards and ${quizQuestions.length} quiz items.`,
+        description: `Created ${flashcards.length} flashcards and ${quizQuestions.length} quiz items with ${selectedModel}.`,
         tone: "success",
       });
 
@@ -249,7 +267,7 @@ export default function NewLessonPage() {
   };
 
   return (
-    <PageTransition className="mx-auto max-w-3xl px-4 py-7 sm:px-6 sm:py-10">
+    <PageTransition className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
       <div className="space-y-2">
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-ink">
           New study lesson
@@ -257,150 +275,235 @@ export default function NewLessonPage() {
         <p className="text-sm text-ink-secondary leading-relaxed">
           Upload a PDF, TXT, or Markdown handout, or paste your class notes
           below. Aralin builds a cited summary, flashcards, and a practice quiz
-          saved right on your device.
+          using your chosen Gemini model.
         </p>
       </div>
 
-      {/* Daily Quota Banner */}
-      {quotaDepleted && quota && (
-        <div className="mt-6 rounded-2xl border border-danger-border bg-danger-soft/65 p-5 space-y-3">
-          <div className="flex items-start gap-3">
-            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
-            <div className="space-y-1">
-              <p className="font-semibold text-sm text-ink">
-                Daily lesson limit reached ({quota.used}/{quota.limit})
-              </p>
-              <p className="text-xs leading-relaxed text-ink-secondary">
-                Your quota resets at{" "}
-                <span className="font-mono font-medium text-ink">
-                  {new Date(quota.resetAt).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>{" "}
-                local time. You can still study both built-in sample lessons
-                anytime.
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2 pl-8">
-            {SAMPLE_LESSON_BUNDLES.map((b) => (
-              <Link key={b.lesson.id} href={`/lessons/${b.lesson.id}`}>
-                <Button variant="outline" size="sm">
-                  <span>{b.lesson.title}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Required Gemini Account Login Gate */}
+      {authReady && !connected ? (
+        <div className="mt-7 space-y-5">
+          <MagicCard className="p-6 sm:p-8">
+            <div className="space-y-5">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-accent-border bg-accent-soft text-accent">
+                <KeyRound className="h-5 w-5" />
+              </div>
 
-      {/* Active Stepper or Form */}
-      <div className="mt-7">
-        {isRunning ? (
-          <GenerationStepper stage={stage} chunkCount={parsedChunkCount} />
-        ) : (
-          <form
-            onSubmit={handleGenerate}
-            className="space-y-6 rounded-2xl border border-border bg-surface p-5 sm:p-7 paper-shadow"
-          >
-            {/* Title + Language row */}
-            <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="lesson-title"
-                  className="block text-xs font-semibold text-ink-secondary"
+              <div className="space-y-2">
+                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-ink">
+                  Sign in to your Gemini account to continue
+                </h2>
+                <p className="max-w-[54ch] text-sm leading-relaxed text-ink-secondary">
+                  Aralin connects directly to your Gemini account and loads
+                  every model you have access to, including Gemini 2.5 Flash,
+                  Gemini 2.5 Pro, preview releases, and custom model IDs.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <ShimmerButton
+                  size="lg"
+                  onClick={openConnectDialog}
+                  className="w-full sm:w-auto"
                 >
-                  Lesson title (optional)
-                </label>
-                <input
-                  id="lesson-title"
-                  type="text"
-                  maxLength={110}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Detected from your notes if left blank"
-                  className="w-full rounded-xl border border-border bg-bg/60 px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:bg-surface focus:outline-none"
-                />
+                  <KeyRound className="h-4 w-4" />
+                  <span>Sign in to Gemini</span>
+                </ShimmerButton>
+                <Link href="/dashboard" className="w-full sm:w-auto">
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="w-full sm:w-auto rounded-xl"
+                  >
+                    <span>Explore sample lessons</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
               </div>
 
-              <div className="space-y-1.5">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-ink-secondary">
-                  <Languages className="h-3.5 w-3.5 text-accent" />
-                  Output language
-                </span>
-                <SegmentedControl
-                  ariaLabel="Output language"
-                  layoutId="new-lesson-language"
-                  size="md"
-                  value={language}
-                  onChange={setLanguage}
-                  className="h-[42px]"
-                  options={[
-                    { value: "en", label: "English (EN)" },
-                    { value: "fil", label: "Filipino (FIL)" },
-                  ]}
-                />
-              </div>
-            </div>
-
-            {/* Source Input Tabs */}
-            <div className="space-y-4">
-              <AnimatedTabs<InputMode>
-                activeTab={mode}
-                onChange={setMode}
-                layoutId="aralin-ingest-mode-tab"
-                tabs={[
-                  {
-                    id: "paste",
-                    label: "Paste notes",
-                    icon: <Type className="h-4 w-4" />,
-                  },
-                  {
-                    id: "upload",
-                    label: "Upload PDF, TXT, or MD",
-                    icon: <FileUp className="h-4 w-4" />,
-                  },
-                ]}
-              />
-
-              {mode === "paste" ? (
-                <PasteEditor
-                  value={pastedText}
-                  onChange={setPastedText}
-                  disabled={isRunning}
-                />
-              ) : (
-                <Dropzone
-                  file={file}
-                  onFileChange={setFile}
-                  disabled={isRunning}
-                />
-              )}
-            </div>
-
-            {errorMessage && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-soft/75 p-3.5 text-xs leading-relaxed text-danger">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
-
-            <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-ink-muted">
-                Counts as <strong>1 lesson</strong> toward your daily limit
-                (summary, flashcards, and quiz included).
+                Your credentials stay inside your browser and are never saved on
+                a server database.
               </p>
-
-              <ShimmerButton type="submit" size="lg" disabled={!canSubmit}>
-                <span>Create study lesson</span>
-                <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
-              </ShimmerButton>
             </div>
-          </form>
-        )}
-      </div>
+          </MagicCard>
+        </div>
+      ) : (
+        <>
+          {/* Active Gemini Model Bar */}
+          {connected && (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 paper-shadow">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-success" />
+                <div className="min-w-0">
+                  <p className="text-xs text-ink-secondary">Active Gemini model</p>
+                  <p className="font-mono text-xs sm:text-sm font-semibold text-ink truncate">
+                    {selectedModel}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="default" className="hidden sm:inline-flex font-mono text-[11px]">
+                  {models.length} models
+                </Badge>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={openConnectDialog}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <span>Change model</span>
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Daily Quota Banner */}
+          {quotaDepleted && quota && (
+            <div className="mt-5 rounded-2xl border border-danger-border bg-danger-soft/65 p-5 space-y-3">
+              <div className="flex items-start gap-3">
+                <Clock className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
+                <div className="space-y-1">
+                  <p className="font-semibold text-sm text-ink">
+                    Daily lesson limit reached ({quota.used}/{quota.limit})
+                  </p>
+                  <p className="text-xs leading-relaxed text-ink-secondary">
+                    Your limit resets at{" "}
+                    <span className="font-mono font-medium text-ink">
+                      {new Date(quota.resetAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>{" "}
+                    local time. Both built-in sample lessons stay open anytime.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 pl-8">
+                {SAMPLE_LESSON_BUNDLES.map((b) => (
+                  <Link key={b.lesson.id} href={`/lessons/${b.lesson.id}`}>
+                    <Button variant="outline" size="sm">
+                      <span>{b.lesson.title}</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Active Stepper or Form */}
+          <div className="mt-6">
+            {isRunning ? (
+              <GenerationStepper stage={stage} chunkCount={parsedChunkCount} />
+            ) : (
+              <form
+                onSubmit={handleGenerate}
+                className="space-y-6 rounded-2xl border border-border bg-surface p-4 sm:p-7 paper-shadow"
+              >
+                {/* Title + Language row */}
+                <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="lesson-title"
+                      className="block text-xs font-semibold text-ink-secondary"
+                    >
+                      Lesson title (optional)
+                    </label>
+                    <input
+                      id="lesson-title"
+                      type="text"
+                      maxLength={110}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="Detected from your notes if left blank"
+                      className="w-full rounded-xl border border-border bg-bg/60 px-3.5 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:bg-surface focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-ink-secondary">
+                      <Languages className="h-3.5 w-3.5 text-accent" />
+                      Output language
+                    </span>
+                    <SegmentedControl
+                      ariaLabel="Output language"
+                      layoutId="new-lesson-language"
+                      size="md"
+                      value={language}
+                      onChange={setLanguage}
+                      className="h-[44px] w-full sm:w-auto justify-between sm:justify-start"
+                      options={[
+                        { value: "en", label: "English (EN)" },
+                        { value: "fil", label: "Filipino (FIL)" },
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                {/* Source Input Tabs */}
+                <div className="space-y-4">
+                  <AnimatedTabs<InputMode>
+                    activeTab={mode}
+                    onChange={setMode}
+                    layoutId="aralin-ingest-mode-tab"
+                    tabs={[
+                      {
+                        id: "paste",
+                        label: "Paste notes",
+                        icon: <Type className="h-4 w-4" />,
+                      },
+                      {
+                        id: "upload",
+                        label: "Upload file",
+                        icon: <FileUp className="h-4 w-4" />,
+                      },
+                    ]}
+                  />
+
+                  {mode === "paste" ? (
+                    <PasteEditor
+                      value={pastedText}
+                      onChange={setPastedText}
+                      disabled={isRunning}
+                    />
+                  ) : (
+                    <Dropzone
+                      file={file}
+                      onFileChange={setFile}
+                      disabled={isRunning}
+                    />
+                  )}
+                </div>
+
+                {errorMessage && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-soft/75 p-3.5 text-xs leading-relaxed text-danger">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{errorMessage}</span>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-ink-muted">
+                    Counts as <strong>1 lesson</strong> toward your daily limit
+                    (summary, flashcards, and quiz included).
+                  </p>
+
+                  <ShimmerButton
+                    type="submit"
+                    size="lg"
+                    disabled={!canSubmit}
+                    className="w-full sm:w-auto"
+                  >
+                    <span>Create study lesson</span>
+                    <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                  </ShimmerButton>
+                </div>
+              </form>
+            )}
+          </div>
+        </>
+      )}
     </PageTransition>
   );
 }

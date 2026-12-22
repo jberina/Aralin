@@ -2,16 +2,15 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Check,
   Download,
-  Eye,
-  EyeOff,
   HardDrive,
   KeyRound,
   Languages,
+  LogOut,
   Monitor,
   Moon,
   RotateCcw,
+  SlidersHorizontal,
   Sun,
   Trash2,
   Upload,
@@ -26,15 +25,13 @@ import {
   updateUserPreferences,
 } from "@/lib/db/repository";
 import { getAralinDb } from "@/lib/db/indexeddb";
-import {
-  getSavedClientGeminiKey,
-  setSavedClientGeminiKey,
-} from "@/lib/ai/client-key";
+import { useGeminiAccount } from "@/components/auth/gemini-account-provider";
 import { useTheme, type ThemeMode } from "@/components/layout/theme-provider";
 import { PageTransition } from "@/components/motion/page-transition";
 import { SegmentedControl } from "@/components/motion/segmented-control";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 
@@ -48,6 +45,14 @@ interface StorageCounts {
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { toast } = useToast();
+  const {
+    connected,
+    accountLabel,
+    selectedModel,
+    models,
+    openConnectDialog,
+    disconnect,
+  } = useGeminiAccount();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [defaultLanguage, setDefaultLanguage] = useState<LanguageCode>("en");
@@ -60,9 +65,6 @@ export default function SettingsPage() {
   const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  const [geminiKey, setGeminiKey] = useState("");
-  const [showKey, setShowKey] = useState(false);
 
   const refreshStats = useCallback(async () => {
     const db = getAralinDb();
@@ -80,7 +82,6 @@ export default function SettingsPage() {
 
   useEffect(() => {
     void refreshStats();
-    setGeminiKey(getSavedClientGeminiKey());
   }, [refreshStats]);
 
   const handleLanguageChange = async (lang: LanguageCode) => {
@@ -99,20 +100,6 @@ export default function SettingsPage() {
   const handleThemeChange = async (mode: ThemeMode) => {
     setTheme(mode);
     await updateUserPreferences({ theme: mode });
-  };
-
-  const handleSaveGeminiKey = () => {
-    setSavedClientGeminiKey(geminiKey);
-    window.dispatchEvent(new Event("aralin:quota-updated"));
-    toast({
-      title: geminiKey.trim()
-        ? "Personal Gemini key saved"
-        : "Personal Gemini key cleared",
-      description: geminiKey.trim()
-        ? "Stored only in this browser and sent when creating lessons."
-        : "Aralin will use the server configuration instead.",
-      tone: "success",
-    });
   };
 
   const handleExportBackup = async () => {
@@ -210,19 +197,82 @@ export default function SettingsPage() {
   };
 
   return (
-    <PageTransition className="mx-auto max-w-3xl space-y-8 px-4 py-7 sm:px-6 sm:py-10">
+    <PageTransition className="mx-auto max-w-3xl space-y-6 sm:space-y-8 px-4 py-6 sm:px-6 sm:py-10">
       <div className="space-y-1.5">
         <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-ink">
           Settings and backup
         </h1>
         <p className="text-sm text-ink-secondary">
-          Your lessons stay saved in this browser. Export a JSON backup anytime
-          to move them to another device.
+          Manage your Gemini account, active model, language preference, and
+          local JSON backups.
         </p>
       </div>
 
+      {/* Gemini Account & Universal Model Selector */}
+      <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6 paper-shadow space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <KeyRound className="h-4 w-4 text-accent" />
+            <h2 className="font-display text-xl font-semibold text-ink">
+              Gemini account and model
+            </h2>
+          </div>
+          <Badge variant={connected ? "success" : "highlight"}>
+            {connected ? "Connected" : "Sign in required"}
+          </Badge>
+        </div>
+
+        {connected ? (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-border bg-surface-subtle/60 p-4 text-xs space-y-1">
+              <p className="font-semibold text-ink">
+                {accountLabel || "Gemini account"}
+              </p>
+              <p className="text-ink-secondary">
+                Active model:{" "}
+                <span className="font-mono font-medium text-accent-ink">
+                  {selectedModel}
+                </span>{" "}
+                ({models.length} models loaded from your account)
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button size="sm" variant="secondary" onClick={openConnectDialog}>
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>Switch model or account</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  disconnect();
+                  toast({
+                    title: "Signed out of Gemini",
+                    description: "Credentials removed from this browser.",
+                  });
+                }}
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Sign out</span>
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-xs leading-relaxed text-ink-secondary">
+              Connect your Gemini account to create custom lessons and pick from
+              all available Gemini or Gemma models on your account.
+            </p>
+            <Button size="sm" onClick={openConnectDialog}>
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>Sign in to Gemini</span>
+            </Button>
+          </div>
+        )}
+      </section>
+
       {/* Study Preferences */}
-      <section className="rounded-2xl border border-border bg-surface p-6 paper-shadow space-y-6">
+      <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6 paper-shadow space-y-6">
         <h2 className="font-display text-xl font-semibold text-ink">
           Preferences
         </h2>
@@ -268,60 +318,28 @@ export default function SettingsPage() {
             value={theme}
             onChange={(val) => void handleThemeChange(val)}
             options={[
-              { value: "light", label: "Paper", icon: <Sun className="h-3.5 w-3.5" /> },
-              { value: "dark", label: "Charcoal", icon: <Moon className="h-3.5 w-3.5" /> },
-              { value: "system", label: "System", icon: <Monitor className="h-3.5 w-3.5" /> },
+              {
+                value: "light",
+                label: "Paper",
+                icon: <Sun className="h-3.5 w-3.5" />,
+              },
+              {
+                value: "dark",
+                label: "Charcoal",
+                icon: <Moon className="h-3.5 w-3.5" />,
+              },
+              {
+                value: "system",
+                label: "System",
+                icon: <Monitor className="h-3.5 w-3.5" />,
+              },
             ]}
           />
         </div>
       </section>
 
-      {/* Optional Browser Gemini API Key */}
-      <section className="rounded-2xl border border-border bg-surface p-6 paper-shadow space-y-4">
-        <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-accent" />
-          <h2 className="font-display text-xl font-semibold text-ink">
-            Gemini API key (optional)
-          </h2>
-        </div>
-        <p className="text-xs leading-relaxed text-ink-secondary">
-          If you want to use your own Gemini key directly from this browser,
-          paste it below. It stays in your browser storage and is never saved on
-          a server.
-        </p>
-
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative flex-1">
-            <input
-              type={showKey ? "text" : "password"}
-              value={geminiKey}
-              onChange={(e) => setGeminiKey(e.target.value)}
-              placeholder="AIza..."
-              autoComplete="off"
-              className="w-full rounded-xl border border-border bg-bg/60 py-2 pl-3.5 pr-10 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:bg-surface focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => setShowKey((s) => !s)}
-              aria-label={showKey ? "Hide API key" : "Show API key"}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-ink-muted hover:text-ink cursor-pointer"
-            >
-              {showKey ? (
-                <EyeOff className="h-3.5 w-3.5" />
-              ) : (
-                <Eye className="h-3.5 w-3.5" />
-              )}
-            </button>
-          </div>
-          <Button size="sm" variant="secondary" onClick={handleSaveGeminiKey}>
-            <Check className="h-3.5 w-3.5" />
-            <span>Save key</span>
-          </Button>
-        </div>
-      </section>
-
       {/* Local Storage & JSON Backup */}
-      <section className="rounded-2xl border border-border bg-surface p-6 paper-shadow space-y-6">
+      <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6 paper-shadow space-y-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <HardDrive className="h-5 w-5 text-success" />
@@ -376,7 +394,7 @@ export default function SettingsPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1.5">
               <p className="text-sm font-medium text-ink">Import backup JSON</p>
-              <div className="flex items-center gap-3 text-xs text-ink-secondary">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-ink-secondary">
                 <label className="inline-flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="radio"

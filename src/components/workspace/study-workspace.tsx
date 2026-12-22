@@ -343,7 +343,7 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: "spring", stiffness: 340, damping: 34 }}
-              className="absolute inset-x-0 bottom-0 h-[78dvh] rounded-t-3xl border-t border-border bg-bg p-3 pt-2 card-shadow flex flex-col"
+              className="absolute inset-x-0 bottom-0 h-[82dvh] rounded-t-3xl border-t border-border bg-bg p-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] card-shadow flex flex-col"
             >
               <div className="flex items-center justify-between px-2 pb-2">
                 <div className="mx-auto h-1 w-10 rounded-full bg-border-strong" />

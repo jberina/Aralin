@@ -84,7 +84,7 @@ export function SourcePane({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter passages or jump to s1..."
-            className="w-full rounded-lg border border-border bg-surface py-1.5 pl-8 pr-3 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            className="w-full rounded-lg border border-border bg-surface py-2 sm:py-1.5 pl-8 pr-3 text-base sm:text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
           />
         </div>
       </div>

@@ -229,9 +229,9 @@ export function ReviewSession({ lessonId }: ReviewSessionProps) {
           canSwipe={isFlipped && !busy}
           onSwipeRate={(rating) => void handleRate(rating)}
           renderPeek={(peekCard) => (
-            <div className="flex h-[340px] sm:h-[370px] flex-col justify-between p-7 opacity-60">
+            <div className="flex h-[310px] sm:h-[370px] flex-col justify-between p-5 sm:p-7 opacity-60">
               <Badge variant="default">{getCardStateLabel(peekCard.state)}</Badge>
-              <p className="font-display text-2xl leading-snug text-ink line-clamp-3">
+              <p className="font-display text-xl sm:text-2xl leading-snug text-ink line-clamp-3">
                 {peekCard.front}
               </p>
               <span className="text-xs text-ink-muted">Up next</span>
@@ -242,9 +242,9 @@ export function ReviewSession({ lessonId }: ReviewSessionProps) {
               isFlipped={isFlipped}
               onFlip={() => setIsFlipped((f) => !f)}
               enableHoverTilt={!isFlipped}
-              className="h-[340px] sm:h-[370px]"
+              className="h-[310px] sm:h-[370px]"
               front={
-                <div className="flex h-full flex-col justify-between p-7 sm:p-9 paper-rule">
+                <div className="flex h-full flex-col justify-between p-5 sm:p-9 paper-rule">
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="default">
                       {getCardStateLabel(card.state)}
@@ -254,26 +254,31 @@ export function ReviewSession({ lessonId }: ReviewSessionProps) {
                     </span>
                   </div>
 
-                  <p className="font-display text-2xl sm:text-[28px] leading-[1.32] text-ink">
-                    {card.front}
-                  </p>
+                  <div className="overflow-y-auto py-2">
+                    <p className="font-display text-xl sm:text-[28px] leading-[1.34] text-ink">
+                      {card.front}
+                    </p>
+                  </div>
 
                   <div className="flex items-center justify-between text-xs text-ink-muted">
                     <span className="inline-flex items-center gap-1.5">
-                      <RotateCw className="h-3.5 w-3.5 text-accent" />
-                      Click or press Space to reveal answer
+                      <RotateCw className="h-3.5 w-3.5 text-accent shrink-0" />
+                      <span className="sm:hidden">Tap card to reveal answer</span>
+                      <span className="hidden sm:inline">
+                        Click or press Space to reveal answer
+                      </span>
                     </span>
-                    <span className="font-mono tabular-nums">
+                    <span className="font-mono tabular-nums shrink-0">
                       {card.reps} reps
                     </span>
                   </div>
                 </div>
               }
               back={
-                <div className="flex h-full flex-col justify-between bg-accent-soft/20 p-7 sm:p-9">
+                <div className="flex h-full flex-col justify-between bg-accent-soft/20 p-5 sm:p-9">
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="accent">Answer</Badge>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {card.sourceIds.map((sid) => (
                         <CitationPill
                           key={sid}
@@ -288,14 +293,17 @@ export function ReviewSession({ lessonId }: ReviewSessionProps) {
                   </div>
 
                   <div className="overflow-y-auto py-2">
-                    <p className="text-base sm:text-lg leading-[1.68] text-ink whitespace-pre-line">
+                    <p className="text-[15px] sm:text-lg leading-[1.68] text-ink whitespace-pre-line">
                       {card.back}
                     </p>
                   </div>
 
                   <div className="flex items-center justify-between text-xs text-ink-muted">
-                    <span>Swipe left (Again), swipe right (Good), or press 1 to 4</span>
-                    <span>Tap to flip back</span>
+                    <span className="sm:hidden">Swipe left (Again) or right (Good)</span>
+                    <span className="hidden sm:inline">
+                      Swipe left (Again), swipe right (Good), or press 1 to 4
+                    </span>
+                    <span className="shrink-0">Tap to flip</span>
                   </div>
                 </div>
               }
@@ -348,11 +356,11 @@ export function ReviewSession({ lessonId }: ReviewSessionProps) {
         {!isFlipped ? (
           <Button
             size="lg"
-            className="w-full"
+            className="w-full min-h-[50px] rounded-xl"
             onClick={() => setIsFlipped(true)}
           >
-            <span>Show Answer</span>
-            <kbd className="ml-1 rounded border border-white/30 bg-white/15 px-1.5 py-0.5 font-mono text-[11px]">
+            <span>Show answer</span>
+            <kbd className="hidden sm:inline-block ml-1 rounded border border-white/30 bg-white/15 px-1.5 py-0.5 font-mono text-[11px]">
               Space
             </kbd>
           </Button>
@@ -373,11 +381,11 @@ export function ReviewSession({ lessonId }: ReviewSessionProps) {
                   disabled={busy}
                   whileTap={{ scale: 0.96 }}
                   onClick={() => void handleRate(option.rating)}
-                  className={`flex flex-col items-center justify-center rounded-xl border px-3 py-3 transition-colors cursor-pointer disabled:opacity-50 ${styleByRating[option.rating]}`}
+                  className={`flex min-h-[60px] flex-col items-center justify-center rounded-xl border px-3 py-3 transition-colors cursor-pointer touch-manipulation disabled:opacity-50 ${styleByRating[option.rating]}`}
                 >
                   <div className="flex items-center gap-1.5">
                     <span className="text-sm font-semibold">{option.label}</span>
-                    <kbd className="rounded border border-current/25 px-1 py-0.5 font-mono text-[10px] leading-none opacity-80">
+                    <kbd className="hidden sm:inline-block rounded border border-current/25 px-1 py-0.5 font-mono text-[10px] leading-none opacity-80">
                       {option.keyHint}
                     </kbd>
                   </div>

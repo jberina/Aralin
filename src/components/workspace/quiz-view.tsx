@@ -479,7 +479,7 @@ export function QuizView({
                         ? "Isulat ang iyong paliwanag gamit ang sariling salita..."
                         : "Write your explanation in your own words..."
                     }
-                    className="mt-3.5 w-full resize-y rounded-xl border border-border bg-bg/60 p-3.5 text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent focus:bg-surface focus:outline-none"
+                    className="mt-3.5 w-full resize-y rounded-xl border border-border bg-bg/60 p-3.5 text-base sm:text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent focus:bg-surface focus:outline-none"
                   />
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

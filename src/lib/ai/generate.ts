@@ -1,5 +1,10 @@
 import { generateText, Output } from "ai";
-import { getStudyModel, isAiProviderConfigured } from "./provider";
+import type { z } from "zod";
+import {
+  getStudyModel,
+  isAiProviderConfigured,
+  type GeminiAuthCredentials,
+} from "./provider";
 import {
   buildFlashcardsPrompt,
   buildGradePrompt,
@@ -12,11 +17,6 @@ import {
   lessonSummarySchema,
   quizResponseSchema,
 } from "./schemas";
-import {
-  buildLocalFlashcards,
-  buildLocalLessonSummary,
-  buildLocalQuiz,
-} from "./local-generator";
 import type {
   GradeResult,
   LanguageCode,
@@ -29,6 +29,14 @@ export class AiConfigurationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "AiConfigurationError";
+  }
+}
+
+function assertGeminiConnected(creds?: GeminiAuthCredentials): void {
+  if (!isAiProviderConfigured(creds)) {
+    throw new AiConfigurationError(
+      "Sign in to your Gemini account to generate lessons with your chosen model."
+    );
   }
 }
 
@@ -51,31 +59,103 @@ export function sanitizeSourceIds(
   return unique.length > 0 ? unique : [fallbackId];
 }
 
+function extractJsonBlock(rawText: string): unknown {
+  const trimmed = rawText.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenced ? fenced[1].trim() : trimmed;
+  const start = candidate.indexOf("{");
+  const end = candidate.lastIndexOf("}");
+  const slice =
+    start !== -1 && end !== -1 && end > start
+      ? candidate.slice(start, end + 1)
+      : candidate;
+  return JSON.parse(slice);
+}
+
+/**
+ * Universal structured output runner:
+ * 1. Tries native structured Output.object() (supported by Gemini 2.0 / 2.5 / 3 models).
+ * 2. If a user chooses an older, experimental, or Gemma model that rejects responseSchema
+ *    or developer system instructions, automatically retries via plain text JSON extraction
+ *    and validates against the exact same Zod schema so ALL possible Gemini models work.
+ */
+async function generateValidatedObject<TSchema extends z.ZodTypeAny>(params: {
+  creds?: GeminiAuthCredentials;
+  schema: TSchema;
+  system: string;
+  prompt: string;
+  temperature: number;
+  jsonHint: string;
+}): Promise<z.infer<TSchema>> {
+  const model = getStudyModel(params.creds);
+
+  try {
+    const { output } = await generateText({
+      model,
+      output: Output.object({ schema: params.schema }),
+      system: params.system,
+      prompt: params.prompt,
+      temperature: params.temperature,
+    });
+    if (output) {
+      return output;
+    }
+  } catch (primaryErr) {
+    const msg = primaryErr instanceof Error ? primaryErr.message : "";
+    // Rethrow genuine auth/quota/not-found errors immediately so user gets clear feedback
+    if (
+      /(api key|unauthorized|invalid_argument.*key|permission_denied|401|403|404|not found|quota|429)/i.test(
+        msg
+      ) &&
+      !/(json|schema|system instruction|developer instruction|response_mime_type)/i.test(
+        msg
+      )
+    ) {
+      throw primaryErr;
+    }
+  }
+
+  // Universal fallback for models without native responseSchema / systemInstruction (e.g., Gemma)
+  const combinedPrompt = [
+    params.system,
+    "",
+    params.prompt,
+    "",
+    "IMPORTANT OUTPUT FORMAT:",
+    "Return ONLY valid raw JSON (no markdown fences, no commentary) matching this exact shape:",
+    params.jsonHint,
+  ].join("\n");
+
+  const { text } = await generateText({
+    model,
+    prompt: combinedPrompt,
+    temperature: params.temperature,
+  });
+
+  const parsedJson = extractJsonBlock(text);
+  return params.schema.parse(parsedJson);
+}
+
 export async function generateLessonSummary(
   chunks: SourceChunk[],
   language: LanguageCode,
   title?: string,
-  overrideApiKey?: string | null
+  creds?: GeminiAuthCredentials
 ): Promise<LessonSummary> {
-  if (!isAiProviderConfigured(overrideApiKey)) {
-    return buildLocalLessonSummary(chunks, language, title);
-  }
-
+  assertGeminiConnected(creds);
   const validIds = new Set(chunks.map((c) => c.id));
   const fallbackId = chunks[0]?.id ?? "s1";
   const { system, prompt } = buildSummaryPrompt(chunks, language, title);
 
-  const { output } = await generateText({
-    model: getStudyModel(overrideApiKey),
-    output: Output.object({ schema: lessonSummarySchema }),
+  const output = await generateValidatedObject({
+    creds,
+    schema: lessonSummarySchema,
     system,
     prompt,
     temperature: 0.25,
+    jsonHint:
+      '{"tldr":"string","sections":[{"title":"string","bullets":[{"text":"string","sourceIds":["s1"]}]}],"definitions":[{"term":"string","definition":"string","sourceIds":["s1"]}],"examTakeaways":[{"point":"string","sourceIds":["s1"]}]}',
   });
-
-  if (!output) {
-    return buildLocalLessonSummary(chunks, language, title);
-  }
 
   return {
     tldr: output.tldr.trim(),
@@ -102,27 +182,22 @@ export async function generateLessonFlashcards(
   chunks: SourceChunk[],
   language: LanguageCode,
   title?: string,
-  overrideApiKey?: string | null
+  creds?: GeminiAuthCredentials
 ): Promise<Array<{ front: string; back: string; sourceIds: string[] }>> {
-  if (!isAiProviderConfigured(overrideApiKey)) {
-    return buildLocalFlashcards(chunks, language);
-  }
-
+  assertGeminiConnected(creds);
   const validIds = new Set(chunks.map((c) => c.id));
   const fallbackId = chunks[0]?.id ?? "s1";
   const { system, prompt } = buildFlashcardsPrompt(chunks, language, title);
 
-  const { output } = await generateText({
-    model: getStudyModel(overrideApiKey),
-    output: Output.object({ schema: flashcardsResponseSchema }),
+  const output = await generateValidatedObject({
+    creds,
+    schema: flashcardsResponseSchema,
     system,
     prompt,
     temperature: 0.3,
+    jsonHint:
+      '{"cards":[{"front":"string","back":"string","sourceIds":["s1"]}]}',
   });
-
-  if (!output) {
-    return buildLocalFlashcards(chunks, language);
-  }
 
   return output.cards.map((card) => ({
     front: card.front.trim(),
@@ -136,27 +211,22 @@ export async function generateLessonQuiz(
   language: LanguageCode,
   lessonId: string,
   title?: string,
-  overrideApiKey?: string | null
+  creds?: GeminiAuthCredentials
 ): Promise<QuizQuestion[]> {
-  if (!isAiProviderConfigured(overrideApiKey)) {
-    return buildLocalQuiz(chunks, language, lessonId);
-  }
-
+  assertGeminiConnected(creds);
   const validIds = new Set(chunks.map((c) => c.id));
   const fallbackId = chunks[0]?.id ?? "s1";
   const { system, prompt } = buildQuizPrompt(chunks, language, title);
 
-  const { output } = await generateText({
-    model: getStudyModel(overrideApiKey),
-    output: Output.object({ schema: quizResponseSchema }),
+  const output = await generateValidatedObject({
+    creds,
+    schema: quizResponseSchema,
     system,
     prompt,
     temperature: 0.3,
+    jsonHint:
+      '{"mcq":[{"prompt":"string","options":["a","b","c","d"],"correctOptionIndex":0,"explanation":"string","sourceIds":["s1"]}],"shortAnswer":[{"prompt":"string","modelAnswer":"string","rubricPoints":["pt1","pt2"],"explanation":"string","sourceIds":["s1"]}]}',
   });
-
-  if (!output) {
-    return buildLocalQuiz(chunks, language, lessonId);
-  }
 
   const mcqs: QuizQuestion[] = output.mcq.map((item, idx) => ({
     id: `${lessonId}-mcq-${idx + 1}`,
@@ -282,9 +352,9 @@ export async function gradeShortAnswer(params: {
   language: LanguageCode;
   isSample?: boolean;
   supportingChunks?: SourceChunk[];
-  overrideApiKey?: string | null;
+  creds?: GeminiAuthCredentials;
 }): Promise<GradeResult> {
-  if (params.isSample || !isAiProviderConfigured(params.overrideApiKey)) {
+  if (params.isSample || !isAiProviderConfigured(params.creds)) {
     return gradeShortAnswerLocally({
       rubricPoints: params.rubricPoints,
       studentAnswer: params.studentAnswer,
@@ -293,27 +363,29 @@ export async function gradeShortAnswer(params: {
   }
 
   const { system, prompt } = buildGradePrompt(params);
-  const { output } = await generateText({
-    model: getStudyModel(params.overrideApiKey),
-    output: Output.object({ schema: gradeResponseSchema }),
-    system,
-    prompt,
-    temperature: 0.15,
-  });
+  try {
+    const output = await generateValidatedObject({
+      creds: params.creds,
+      schema: gradeResponseSchema,
+      system,
+      prompt,
+      temperature: 0.15,
+      jsonHint:
+        '{"score":85,"matchedPoints":["pt1"],"missedPoints":["pt2"],"feedback":"string"}',
+    });
 
-  if (!output) {
+    return {
+      score: Math.max(0, Math.min(100, Math.round(output.score))),
+      matchedPoints: output.matchedPoints,
+      missedPoints: output.missedPoints,
+      feedback: output.feedback.trim(),
+      gradedBy: "ai",
+    };
+  } catch {
     return gradeShortAnswerLocally({
       rubricPoints: params.rubricPoints,
       studentAnswer: params.studentAnswer,
       language: params.language,
     });
   }
-
-  return {
-    score: Math.max(0, Math.min(100, Math.round(output.score))),
-    matchedPoints: output.matchedPoints,
-    missedPoints: output.missedPoints,
-    feedback: output.feedback.trim(),
-    gradedBy: "ai",
-  };
 }

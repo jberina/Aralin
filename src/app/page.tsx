@@ -47,11 +47,11 @@ export default function LandingPage() {
             className="[mask-image:radial-gradient(620px_circle_at_30%_34%,white,transparent)] opacity-80"
           />
 
-          <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-20 lg:pb-24">
-            <div className="grid items-start gap-12 lg:grid-cols-[1.06fr_0.94fr] lg:gap-16">
-              <div className="space-y-7 pt-2">
+          <div className="relative mx-auto max-w-6xl px-4 pb-14 pt-9 sm:px-6 sm:pt-18 lg:pb-24">
+            <div className="grid items-start gap-10 lg:grid-cols-[1.06fr_0.94fr] lg:gap-16">
+              <div className="space-y-6 sm:space-y-7 pt-1">
                 <BlurFade delay={0.02} duration={0.45}>
-                  <h1 className="font-display text-[3.1rem] leading-[1.02] tracking-[-0.03em] text-ink sm:text-[4.25rem]">
+                  <h1 className="font-display text-[2.45rem] leading-[1.04] tracking-[-0.03em] text-ink sm:text-[3.6rem] lg:text-[4.25rem]">
                     Understand fast.
                     <br />
                     <span className="italic font-normal text-accent">
@@ -61,28 +61,28 @@ export default function LandingPage() {
                 </BlurFade>
 
                 <BlurFade delay={0.1} duration={0.45}>
-                  <p className="max-w-[54ch] text-base leading-[1.72] text-ink-secondary sm:text-[17px]">
+                  <p className="max-w-[54ch] text-[15px] leading-[1.7] text-ink-secondary sm:text-[17px]">
                     Turn PDFs, lecture handouts, and class notes into cited
                     summaries, spaced-repetition flashcards, rubric-graded
-                    quizzes, and printable A4 study sheets. Everything stays
-                    saved in your browser in{" "}
+                    quizzes, and printable A4 study sheets. Sign in with your
+                    Gemini account to use any Gemini model in{" "}
                     <strong className="font-semibold text-ink">English</strong>{" "}
                     or{" "}
                     <strong className="font-semibold text-ink">Filipino</strong>,
-                    ready offline with no account required.
+                    with your library saved offline on your device.
                   </p>
                 </BlurFade>
 
                 <BlurFade delay={0.16} duration={0.45}>
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <Link href={`/lessons/${enSample.lesson.id}`}>
-                      <ShimmerButton size="lg">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
+                    <Link href={`/lessons/${enSample.lesson.id}`} className="w-full sm:w-auto">
+                      <ShimmerButton size="lg" className="w-full sm:w-auto">
                         <span>Try a sample lesson</span>
                         <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
                       </ShimmerButton>
                     </Link>
-                    <Link href="/new">
-                      <Button variant="outline" size="lg" className="rounded-xl">
+                    <Link href="/new" className="w-full sm:w-auto">
+                      <Button variant="outline" size="lg" className="w-full sm:w-auto rounded-xl">
                         <Plus className="h-4 w-4" />
                         <span>Create from notes</span>
                       </Button>

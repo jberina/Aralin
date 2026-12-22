@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { gradeShortAnswerLocally, sanitizeSourceIds } from "./generate";
 import {
-  buildLocalFlashcards,
-  buildLocalLessonSummary,
-  buildLocalQuiz,
-} from "./local-generator";
-import { resolveGeminiApiKey } from "./provider";
-import type { SourceChunk } from "@/lib/db/types";
+  DEFAULT_GEMINI_MODEL,
+  resolveGeminiApiKey,
+  resolveGeminiCredentials,
+  sanitizeModelId,
+} from "./provider";
 
-describe("AI grounding, provider resolution, and local fallbacks", () => {
+describe("AI grounding, credentials, and universal model ID handling", () => {
   it("strips invalid/hallucinated chunk IDs and falls back cleanly", () => {
     const valid = new Set(["s1", "s2", "s3"]);
     expect(sanitizeSourceIds(["[s2]", "s99", "s2", "s1"], valid, "s1")).toEqual([
@@ -50,47 +49,34 @@ describe("AI grounding, provider resolution, and local fallbacks", () => {
     expect(filResult.missedPoints).toHaveLength(1);
   });
 
-  it("resolves override Gemini API keys cleanly", () => {
+  it("accepts all valid Gemini/Gemma/custom model IDs and resolves both OAuth and API key auth", () => {
+    expect(sanitizeModelId("gemini-2.5-pro")).toBe("gemini-2.5-pro");
+    expect(sanitizeModelId("models/gemini-3-pro-preview")).toBe(
+      "gemini-3-pro-preview"
+    );
+    expect(sanitizeModelId("gemma-3-27b-it")).toBe("gemma-3-27b-it");
+    expect(sanitizeModelId("")).toBe(DEFAULT_GEMINI_MODEL);
+    expect(sanitizeModelId("bad model / with spaces")).toBe(
+      DEFAULT_GEMINI_MODEL
+    );
+
     expect(resolveGeminiApiKey("AIzaSyDummyKey1234567890")).toBe(
       "AIzaSyDummyKey1234567890"
     );
     expect(resolveGeminiApiKey("short")).toBeNull();
-  });
 
-  it("builds valid citation-linked local summary, flashcards, and quiz when no key is set", () => {
-    const chunks: SourceChunk[] = [
-      {
-        id: "s1",
-        index: 0,
-        heading: "Photosynthesis Overview",
-        text: "Photosynthesis is the metabolic process through which plants convert light energy into chemical energy stored in glucose. It takes place inside chloroplasts using chlorophyll pigments.",
-      },
-      {
-        id: "s2",
-        index: 1,
-        heading: "Calvin Cycle",
-        text: "The Calvin cycle occurs in the stroma of chloroplasts and fixes carbon dioxide into organic sugars using ATP and NADPH produced during the light-dependent reactions.",
-      },
-    ];
-    const valid = new Set(["s1", "s2"]);
+    const oauthCreds = resolveGeminiCredentials({
+      oauthToken: "ya29.a0AfH6SMC_valid_oauth_access_token_sample",
+      model: "gemini-2.5-pro",
+    });
+    expect(oauthCreds.mode).toBe("oauth");
+    expect(oauthCreds.modelId).toBe("gemini-2.5-pro");
 
-    const summary = buildLocalLessonSummary(chunks, "en", "Photosynthesis");
-    expect(summary.tldr.length).toBeGreaterThan(20);
-    expect(summary.sections.length).toBeGreaterThanOrEqual(1);
-    for (const sec of summary.sections) {
-      for (const b of sec.bullets) {
-        expect(b.sourceIds.every((id) => valid.has(id))).toBe(true);
-      }
-    }
-
-    const cards = buildLocalFlashcards(chunks, "en");
-    expect(cards.length).toBeGreaterThanOrEqual(2);
-    for (const c of cards) {
-      expect(c.sourceIds.every((id) => valid.has(id))).toBe(true);
-    }
-
-    const quiz = buildLocalQuiz(chunks, "en", "lesson-test");
-    expect(quiz.some((q) => q.type === "mcq")).toBe(true);
-    expect(quiz.some((q) => q.type === "short_answer")).toBe(true);
+    const keyCreds = resolveGeminiCredentials({
+      apiKey: "AIzaSyDummyKey1234567890",
+      model: "gemini-3-flash-preview",
+    });
+    expect(keyCreds.mode).toBe("api_key");
+    expect(keyCreds.modelId).toBe("gemini-3-flash-preview");
   });
 });

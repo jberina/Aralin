@@ -7,13 +7,14 @@ import { motion } from "motion/react";
 import { LayoutGrid, Plus, Settings, Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { AralinLogo } from "@/components/brand/aralin-logo";
+import { GeminiAccountButton } from "@/components/auth/gemini-account-button";
 import { useTheme } from "./theme-provider";
 import { QuotaBadge } from "./quota-badge";
 
 const NAV_ITEMS = [
-  { href: "/dashboard", label: "Library", icon: LayoutGrid },
-  { href: "/new", label: "New lesson", icon: Plus },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/dashboard", label: "Library", mobileLabel: "Library", icon: LayoutGrid },
+  { href: "/new", label: "New lesson", mobileLabel: "New", icon: Plus },
+  { href: "/settings", label: "Settings", mobileLabel: "Settings", icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -22,14 +23,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-dvh flex flex-col bg-bg text-ink">
-      <header className="sticky top-0 z-40 border-b border-border bg-bg/92 backdrop-blur-md">
-        <div className="mx-auto flex h-15 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-7">
+      {/* Compact Sticky Top Header */}
+      <header className="sticky top-0 z-40 border-b border-border bg-bg/94 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3.5 sm:px-6">
+          <div className="flex items-center gap-6 min-w-0">
             <Link
               href="/"
-              className="group inline-flex items-center focus-visible:rounded-md"
+              className="group inline-flex items-center shrink-0 focus-visible:rounded-md"
             >
-              <AralinLogo className="transition-opacity duration-150 group-hover:opacity-90" />
+              <AralinLogo
+                size="sm"
+                className="sm:hidden transition-opacity duration-150 group-hover:opacity-90"
+              />
+              <AralinLogo className="hidden sm:inline-flex transition-opacity duration-150 group-hover:opacity-90" />
             </Link>
 
             <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
@@ -64,8 +70,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            <QuotaBadge />
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <QuotaBadge className="hidden lg:inline-flex" />
+            <GeminiAccountButton />
             <button
               type="button"
               onClick={toggleTheme}
@@ -74,7 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   ? "Switch to light mode"
                   : "Switch to dark mode"
               }
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-ink transition-colors cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-ink transition-colors cursor-pointer shrink-0"
             >
               {resolvedTheme === "dark" ? (
                 <Sun className="h-4 w-4" />
@@ -84,12 +91,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </div>
+      </header>
 
-        {/* Mobile compact nav */}
-        <nav
-          aria-label="Mobile Navigation"
-          className="flex md:hidden items-center justify-around border-t border-border bg-bg px-2 py-1.5"
-        >
+      <main className="flex-1 pb-24 md:pb-8">{children}</main>
+
+      {/* Thumb-friendly Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/95 backdrop-blur-md md:hidden pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 px-3"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-3 gap-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -100,21 +111,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                  "relative flex min-h-[46px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-[11px] font-medium transition-colors",
                   active
-                    ? "bg-accent-soft text-accent-ink"
-                    : "text-ink-secondary hover:text-ink"
+                    ? "text-accent-ink"
+                    : "text-ink-muted hover:text-ink"
                 )}
               >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{item.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="aralin-mobile-tab-pill"
+                    transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                    className="absolute inset-0 -z-10 rounded-xl bg-accent-soft/85 border border-accent-border/60"
+                  />
+                )}
+                <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.2 : 1.9} />
+                <span>{item.mobileLabel}</span>
               </Link>
             );
           })}
-        </nav>
-      </header>
-
-      <main className="flex-1">{children}</main>
+        </div>
+      </nav>
     </div>
   );
 }

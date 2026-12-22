@@ -77,7 +77,7 @@ export function LandingHeroPreview() {
       <SpringCard
         isFlipped={flipped}
         onFlip={() => setFlipped((f) => !f)}
-        className="h-[258px] sm:h-[272px]"
+        className="h-[272px] sm:h-[276px]"
         ariaLabel="Flip sample flashcard"
         front={
           <div className="flex h-full flex-col justify-between p-6 paper-rule">

@@ -5,7 +5,11 @@ import {
   attachQuotaCookie,
   consumeLessonQuotaAndIssueToken,
 } from "@/lib/security/rate-limit";
-import { isAiProviderConfigured } from "@/lib/ai/provider";
+import {
+  extractGeminiCredentialsFromHeaders,
+  isAiProviderConfigured,
+  sanitizeModelId,
+} from "@/lib/ai/provider";
 import type { SourceType } from "@/lib/db/types";
 
 export const runtime = "nodejs";
@@ -13,8 +17,19 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   try {
-    const overrideKey = request.headers.get("x-gemini-api-key");
-    const aiMode = isAiProviderConfigured(overrideKey) ? "gemini" : "local";
+    const creds = extractGeminiCredentialsFromHeaders(request.headers);
+    const hasUserAccount = Boolean(creds.apiKey || creds.oauthToken);
+
+    if (!hasUserAccount && !isAiProviderConfigured(creds)) {
+      return NextResponse.json(
+        {
+          error:
+            "Sign in with your Gemini account before generating a new lesson.",
+          code: "GEMINI_AUTH_REQUIRED",
+        },
+        { status: 401 }
+      );
+    }
 
     const contentType = request.headers.get("content-type") ?? "";
     let rawText = "";
@@ -71,7 +86,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "You have reached today's guest lesson limit. You can keep studying the sample lessons or return after midnight UTC.",
+            "You have reached today's lesson limit. You can keep studying existing lessons or return after midnight UTC.",
           code: "QUOTA_EXCEEDED",
           quota: quotaCheck.quota,
         },
@@ -87,7 +102,7 @@ export async function POST(request: NextRequest) {
       truncated: chunked.truncated,
       generationToken: quotaCheck.generationToken,
       quota: quotaCheck.quota,
-      provider: aiMode,
+      model: sanitizeModelId(creds.model),
     });
 
     attachQuotaCookie(response, quotaCheck.cookieValue, quotaCheck.ttlSeconds);

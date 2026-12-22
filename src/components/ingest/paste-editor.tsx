@@ -28,7 +28,7 @@ export function PasteEditor({ value, onChange, disabled }: PasteEditorProps) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Paste lecture notes, textbook excerpts, or Markdown outlines here... Headings like '## Phase 1' or numbered sections are automatically preserved as citable chunks."
-        className="w-full resize-y rounded-2xl border border-border bg-surface p-4 sm:p-5 text-sm leading-[1.7] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none disabled:opacity-60"
+        className="w-full resize-y rounded-2xl border border-border bg-surface p-4 sm:p-5 text-base sm:text-sm leading-[1.7] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none disabled:opacity-60"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs">
