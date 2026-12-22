@@ -1,0 +1,395 @@
+{
+  "lesson": {
+    "id": "sample-cell-biology-en",
+    "ownerId": null,
+    "title": "Cellular Respiration & Energy Harvest",
+    "language": "en",
+    "sourceType": "sample",
+    "isSample": true,
+    "createdAt": "2026-01-15T08:00:00.000Z",
+    "updatedAt": "2026-01-15T08:00:00.000Z",
+    "rawChunks": [
+      {
+        "id": "s1",
+        "index": 0,
+        "heading": "Overview of Cellular Respiration",
+        "text": "Cellular respiration is the set of catabolic metabolic pathways through which cells oxidize organic fuel molecules—primarily glucose (C6H12O6)—to synthesize adenosine triphosphate (ATP), the primary energy currency of the cell. The overall balanced equation for aerobic respiration is C6H12O6 + 6 O2 -> 6 CO2 + 6 H2O + energy (ATP + heat). Rather than releasing energy in a single explosive combustion step, cells harvest electrons gradually via redox reactions using coenzymes NAD+ and FAD as mobile electron carriers."
+      },
+      {
+        "id": "s2",
+        "index": 1,
+        "heading": "Glycolysis in the Cytosol",
+        "text": "Glycolysis takes place in the cytosol of both prokaryotic and eukaryotic cells and requires no molecular oxygen (making it anaerobic). A single six-carbon glucose molecule is split into two three-carbon pyruvate molecules through ten enzyme-catalyzed steps. The pathway is divided into an energy investment phase that consumes 2 ATP and an energy payoff phase that produces 4 ATP via substrate-level phosphorylation and 2 NADH. The net yield per glucose molecule is 2 pyruvate, 2 ATP, and 2 NADH."
+      },
+      {
+        "id": "s3",
+        "index": 2,
+        "heading": "Pyruvate Oxidation (Link Reaction)",
+        "text": "When oxygen is available in eukaryotic cells, pyruvate enters the mitochondrial matrix by active transport. The pyruvate dehydrogenase complex catalyzes three coordinated reactions: a carboxyl group is removed and released as CO2, the remaining two-carbon fragment is oxidized to acetate while reducing NAD+ to NADH, and coenzyme A is attached to form acetyl-CoA. Because each glucose yields two pyruvate molecules, pyruvate oxidation generates 2 CO2, 2 NADH, and 2 acetyl-CoA per glucose."
+      },
+      {
+        "id": "s4",
+        "index": 3,
+        "heading": "The Citric Acid Cycle (Krebs Cycle)",
+        "text": "The citric acid cycle occurs in the mitochondrial matrix and completes the oxidation of glucose-derived carbon skeletons. Each acetyl-CoA (2 carbons) condenses with oxaloacetate (4 carbons) to form citrate (6 carbons). Over eight enzymatic steps, citrate is progressively oxidized back to oxaloacetate, releasing 2 CO2 per turn. Per single turn of the cycle, the cell harvests 3 NADH, 1 FADH2, and 1 ATP (or GTP) by substrate-level phosphorylation—doubling to 6 NADH, 2 FADH2, 2 ATP, and 4 CO2 per original glucose molecule."
+      },
+      {
+        "id": "s5",
+        "index": 4,
+        "heading": "Electron Transport Chain & Proton Motive Force",
+        "text": "Embedded within the inner mitochondrial membrane (cristae), the electron transport chain consists of multiprotein complexes I through IV plus mobile carriers ubiquinone (Q) and cytochrome c. NADH donates electrons to Complex I, whereas FADH2 donates electrons at a slightly lower energy level to Complex II. As electrons flow downhill in free energy toward oxygen—the terminal electron acceptor that combines with electrons and protons to form H2O—Complexes I, III, and IV pump H+ ions from the matrix into the intermembrane space, establishing an electrochemical gradient called the proton motive force."
+      },
+      {
+        "id": "s6",
+        "index": 5,
+        "heading": "Chemiosmosis & Oxidative Phosphorylation",
+        "text": "Protons cannot freely diffuse back across the hydrophobic inner mitochondrial membrane; instead, they flow down their electrochemical gradient through ATP synthase, a rotary molecular turbine embedded in the membrane. This process, called chemiosmosis, drives conformational changes in ATP synthase that phosphorylate ADP + Pi into ATP. Together, the electron transport chain and chemiosmosis constitute oxidative phosphorylation, which produces roughly 26 to 28 ATP per glucose—accounting for nearly 90% of total aerobic ATP yield (~30 to 32 ATP total)."
+      },
+      {
+        "id": "s7",
+        "index": 6,
+        "heading": "Fermentation Under Anaerobic Conditions",
+        "text": "When oxygen is absent or insufficient, the electron transport chain halts because no terminal acceptor is available to drain electrons, causing NADH to accumulate and NAD+ pools to deplete. Without NAD+, glycolysis would stall. Fermentation solves this by transferring electrons from NADH back to pyruvate or its derivatives, regenerating NAD+ so glycolysis can continue producing 2 net ATP per glucose. Yeast performs alcohol fermentation (producing ethanol and CO2), while mammalian skeletal muscle and lactic acid bacteria perform lactic acid fermentation (reducing pyruvate directly to lactate without releasing CO2)."
+      },
+      {
+        "id": "s8",
+        "index": 7,
+        "heading": "Allosteric Regulation via Phosphofructokinase",
+        "text": "Cells match ATP supply to metabolic demand primarily through allosteric feedback inhibition of phosphofructokinase (PFK), the committed pacemaker enzyme in step 3 of glycolysis. High levels of ATP and citrate act as allosteric inhibitors that slow PFK when energy stores are abundant. Conversely, elevated AMP—a sensitive signal of depleted cellular energy—acts as an allosteric activator of PFK, accelerating glycolysis and downstream respiration."
+      }
+    ],
+    "summary": {
+      "tldr": "Aerobic cellular respiration oxidizes one glucose molecule through four linked stages—glycolysis, pyruvate oxidation, the citric acid cycle, and oxidative phosphorylation—to capture roughly 30 to 32 ATP using NAD+/FAD electron carriers and a mitochondrial proton gradient. When oxygen is unavailable, fermentation regenerates NAD+ so glycolysis can sustain a 2 ATP yield.",
+      "sections": [
+        {
+          "title": "Early Breakdown: Cytosol to Mitochondrial Matrix",
+          "bullets": [
+            {
+              "text": "Glycolysis splits 6-carbon glucose into two 3-carbon pyruvates in the cytosol without requiring oxygen, netting 2 ATP and 2 NADH.",
+              "sourceIds": ["s2"]
+            },
+            {
+              "text": "In the presence of oxygen, the pyruvate dehydrogenase complex converts each pyruvate into acetyl-CoA inside the mitochondrial matrix, releasing 1 CO2 and generating 1 NADH per pyruvate.",
+              "sourceIds": ["s3"]
+            },
+            {
+              "text": "The citric acid cycle completes carbon oxidation in the matrix, yielding 6 NADH, 2 FADH2, 2 ATP, and 4 CO2 per glucose molecule across two turns.",
+              "sourceIds": ["s4"]
+            }
+          ]
+        },
+        {
+          "title": "Oxidative Phosphorylation: The High-Yield Engine",
+          "bullets": [
+            {
+              "text": "NADH enters the electron transport chain at Complex I while FADH2 enters at Complex II; oxygen serves as the final electron acceptor to form water.",
+              "sourceIds": ["s5"]
+            },
+            {
+              "text": "Complexes I, III, and IV pump protons from the mitochondrial matrix into the intermembrane space, building the proton motive force.",
+              "sourceIds": ["s5"]
+            },
+            {
+              "text": "Protons flow back through ATP synthase via chemiosmosis, generating 26 to 28 ATP—nearly 90% of aerobic respiration's total output.",
+              "sourceIds": ["s6"]
+            }
+          ]
+        },
+        {
+          "title": "Anaerobic Survival & Metabolic Control",
+          "bullets": [
+            {
+              "text": "Fermentation does not make additional ATP itself; its essential purpose is oxidizing NADH back to NAD+ so glycolysis does not stall without oxygen.",
+              "sourceIds": ["s7"]
+            },
+            {
+              "text": "Alcohol fermentation releases CO2 and ethanol, whereas lactic acid fermentation reduces pyruvate directly to lactate with zero CO2 release.",
+              "sourceIds": ["s7"]
+            },
+            {
+              "text": "Phosphofructokinase (PFK) acts as respiration's primary pacemaker—inhibited by abundant ATP and citrate, and stimulated by rising AMP.",
+              "sourceIds": ["s8"]
+            }
+          ]
+        }
+      ],
+      "definitions": [
+        {
+          "term": "Substrate-level phosphorylation",
+          "definition": "Direct enzymatic transfer of a phosphate group from a phosphorylated organic substrate to ADP to form ATP, occurring in glycolysis and the citric acid cycle.",
+          "sourceIds": ["s2", "s4"]
+        },
+        {
+          "term": "Proton motive force",
+          "definition": "The electrochemical H+ gradient across the inner mitochondrial membrane created when ETC Complexes I, III, and IV pump protons into the intermembrane space.",
+          "sourceIds": ["s5"]
+        },
+        {
+          "term": "Chemiosmosis",
+          "definition": "The coupling of downhill proton diffusion through ATP synthase to the phosphorylation of ADP into ATP.",
+          "sourceIds": ["s6"]
+        },
+        {
+          "term": "Phosphofructokinase (PFK)",
+          "definition": "The allosteric pacemaker enzyme at step 3 of glycolysis that throttles cellular respiration in response to ATP, citrate, and AMP levels.",
+          "sourceIds": ["s8"]
+        }
+      ],
+      "examTakeaways": [
+        {
+          "point": "Always distinguish net vs. gross ATP in glycolysis: 4 ATP are produced gross, but 2 ATP are spent in investment, leaving 2 net ATP.",
+          "sourceIds": ["s2"]
+        },
+        {
+          "point": "NADH generates slightly more ATP than FADH2 because NADH enters at Complex I (which pumps protons), whereas FADH2 bypasses Complex I and enters at Complex II.",
+          "sourceIds": ["s5"]
+        },
+        {
+          "point": "Without oxygen as the terminal electron acceptor, the ETC backs up and NAD+ runs dry—explaining why fermentation is required even though glycolysis itself is anaerobic.",
+          "sourceIds": ["s5", "s7"]
+        },
+        {
+          "point": "Remember exact locations: glycolysis in the cytosol; pyruvate oxidation and citric acid cycle in the mitochondrial matrix; ETC and ATP synthase on the inner mitochondrial membrane.",
+          "sourceIds": ["s2", "s3", "s4", "s5", "s6"]
+        }
+      ]
+    }
+  },
+  "flashcards": [
+    {
+      "id": "fc-bio-1",
+      "lessonId": "sample-cell-biology-en",
+      "front": "What is the exact cellular location and net yield of glycolysis per single glucose molecule?",
+      "back": "Location: Cytosol (anaerobic).\nNet yield: 2 pyruvate, 2 net ATP (4 gross minus 2 invested), and 2 NADH.",
+      "sourceIds": ["s2"],
+      "due": "2026-01-15T08:00:00.000Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsedDays": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "state": 0,
+      "updatedAt": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "id": "fc-bio-2",
+      "lessonId": "sample-cell-biology-en",
+      "front": "What three chemical events occur during pyruvate oxidation before the citric acid cycle begins?",
+      "back": "1. A carboxyl group leaves as CO2.\n2. The remaining 2-carbon fragment is oxidized to acetate, reducing NAD+ to NADH.\n3. Coenzyme A attaches to form acetyl-CoA.",
+      "sourceIds": ["s3"],
+      "due": "2026-01-15T08:00:00.000Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsedDays": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "state": 0,
+      "updatedAt": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "id": "fc-bio-3",
+      "lessonId": "sample-cell-biology-en",
+      "front": "What is the total output of the citric acid cycle per glucose molecule (two full turns)?",
+      "back": "6 NADH, 2 FADH2, 2 ATP (or GTP), and 4 CO2 inside the mitochondrial matrix.",
+      "sourceIds": ["s4"],
+      "due": "2026-01-15T08:00:00.000Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsedDays": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "state": 0,
+      "updatedAt": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "id": "fc-bio-4",
+      "lessonId": "sample-cell-biology-en",
+      "front": "Why does NADH yield more ATP than FADH2 during oxidative phosphorylation?",
+      "back": "NADH donates electrons to Complex I (which pumps H+ ions), whereas FADH2 donates electrons at a lower energy level to Complex II, bypassing Complex I proton pumping.",
+      "sourceIds": ["s5"],
+      "due": "2026-01-15T08:00:00.000Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsedDays": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "state": 0,
+      "updatedAt": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "id": "fc-bio-5",
+      "lessonId": "sample-cell-biology-en",
+      "front": "What role does molecular oxygen (O2) play in the electron transport chain?",
+      "back": "O2 acts as the terminal electron acceptor at the end of the chain, combining with electrons and H+ ions to form water (H2O) and keeping electron flow moving.",
+      "sourceIds": ["s5"],
+      "due": "2026-01-15T08:00:00.000Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsedDays": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "state": 0,
+      "updatedAt": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "id": "fc-bio-6",
+      "lessonId": "sample-cell-biology-en",
+      "front": "How does ATP synthase actually power the synthesis of ATP during chemiosmosis?",
+      "back": "Protons flow down their electrochemical gradient (proton motive force) from the intermembrane space back into the matrix through ATP synthase, spinning its rotor to drive phosphorylation of ADP + Pi into ATP.",
+      "sourceIds": ["s6"],
+      "due": "2026-01-15T08:00:00.000Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsedDays": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "state": 0,
+      "updatedAt": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "id": "fc-bio-7",
+      "lessonId": "sample-cell-biology-en",
+      "front": "What is the primary biochemical purpose of fermentation when oxygen is absent?",
+      "back": "To oxidize NADH back into NAD+ so glycolysis has the electron acceptor it needs to continue producing 2 net ATP per glucose.",
+      "sourceIds": ["s7"],
+      "due": "2026-01-15T08:00:00.000Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsedDays": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "state": 0,
+      "updatedAt": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "id": "fc-bio-8",
+      "lessonId": "sample-cell-biology-en",
+      "front": "How do alcohol fermentation and lactic acid fermentation differ in their byproducts?",
+      "back": "Alcohol fermentation (yeast) releases CO2 and forms ethanol; lactic acid fermentation (skeletal muscle) reduces pyruvate directly to lactate without releasing CO2.",
+      "sourceIds": ["s7"],
+      "due": "2026-01-15T08:00:00.000Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsedDays": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "state": 0,
+      "updatedAt": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "id": "fc-bio-9",
+      "lessonId": "sample-cell-biology-en",
+      "front": "Which molecules allosterically inhibit vs. activate phosphofructokinase (PFK)?",
+      "back": "Inhibitors: high ATP and citrate (signal abundant energy).\nActivator: high AMP (signals depleted energy and accelerates glycolysis).",
+      "sourceIds": ["s8"],
+      "due": "2026-01-15T08:00:00.000Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsedDays": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "state": 0,
+      "updatedAt": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "id": "fc-bio-10",
+      "lessonId": "sample-cell-biology-en",
+      "front": "Which complexes of the mitochondrial electron transport chain actively pump H+ ions across the inner membrane?",
+      "back": "Complexes I, III, and IV pump H+ from the mitochondrial matrix into the intermembrane space. Complex II does not pump protons.",
+      "sourceIds": ["s5"],
+      "due": "2026-01-15T08:00:00.000Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsedDays": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "state": 0,
+      "updatedAt": "2026-01-15T08:00:00.000Z"
+    }
+  ],
+  "quizQuestions": [
+    {
+      "id": "qz-bio-1",
+      "lessonId": "sample-cell-biology-en",
+      "type": "mcq",
+      "prompt": "Which stage of aerobic cellular respiration generates the vast majority (~90%) of the cell's ATP yield?",
+      "options": [
+        "Glycolysis via substrate-level phosphorylation",
+        "Pyruvate oxidation in the mitochondrial matrix",
+        "The citric acid cycle through GTP synthesis",
+        "Oxidative phosphorylation (ETC coupled with chemiosmosis)"
+      ],
+      "correctOptionIndex": 3,
+      "explanation": "Oxidative phosphorylation produces roughly 26 to 28 ATP per glucose out of the ~30 to 32 total ATP yield, accounting for nearly 90% of aerobic energy capture.",
+      "sourceIds": ["s6"]
+    },
+    {
+      "id": "qz-bio-2",
+      "lessonId": "sample-cell-biology-en",
+      "type": "mcq",
+      "prompt": "If a cell's mitochondrial citrate and ATP concentrations rise sharply, how does phosphofructokinase (PFK) respond?",
+      "options": [
+        "PFK is allosterically inhibited, slowing down glycolysis",
+        "PFK is allosterically activated to accelerate pyruvate production",
+        "PFK redirects pyruvate into alcohol fermentation",
+        "PFK begins pumping protons into the intermembrane space"
+      ],
+      "correctOptionIndex": 0,
+      "explanation": "Both ATP and citrate act as allosteric feedback inhibitors of PFK, throttling step 3 of glycolysis whenever cellular energy reserves are high.",
+      "sourceIds": ["s8"]
+    },
+    {
+      "id": "qz-bio-3",
+      "lessonId": "sample-cell-biology-en",
+      "type": "mcq",
+      "prompt": "Why does lactic acid fermentation occur in overworked skeletal muscle cells?",
+      "options": [
+        "To directly generate 26 to 28 ATP without using mitochondria",
+        "To release CO2 gas and convert acetyl-CoA into citrate",
+        "To oxidize NADH back to NAD+ so glycolysis can keep running",
+        "To pump H+ ions across the cytosol membrane"
+      ],
+      "correctOptionIndex": 2,
+      "explanation": "When oxygen is scarce, the ETC halts and NAD+ is depleted. Reducing pyruvate to lactate regenerates NAD+ so glycolysis continues yielding 2 net ATP per glucose.",
+      "sourceIds": ["s7"]
+    },
+    {
+      "id": "qz-bio-4",
+      "lessonId": "sample-cell-biology-en",
+      "type": "short_answer",
+      "prompt": "Explain how the electron transport chain and chemiosmosis work together to synthesize ATP in mitochondria.",
+      "modelAnswer": "NADH and FADH2 deliver electrons to the electron transport chain on the inner mitochondrial membrane. As electrons flow downhill toward oxygen (forming H2O), Complexes I, III, and IV pump H+ from the matrix into the intermembrane space to create a proton motive force. Protons then diffuse back into the matrix through ATP synthase, powering the phosphorylation of ADP + Pi into ATP.",
+      "rubricPoints": [
+        "Electron carriers (NADH/FADH2) transfer electrons through the inner membrane ETC toward oxygen as the terminal electron acceptor",
+        "Complexes I, III, and IV pump H+ protons into the intermembrane space to create an electrochemical gradient (proton motive force)",
+        "Protons flow back through ATP synthase (chemiosmosis) to phosphorylate ADP into ATP"
+      ],
+      "explanation": "Oxidative phosphorylation links redox energy from electron transport to a proton gradient, which ATP synthase mechanically converts into chemical energy in ATP.",
+      "sourceIds": ["s5", "s6"]
+    },
+    {
+      "id": "qz-bio-5",
+      "lessonId": "sample-cell-biology-en",
+      "type": "short_answer",
+      "prompt": "Why would glycolysis eventually stop under anaerobic conditions if fermentation did not take place, even though glycolysis itself requires no oxygen?",
+      "modelAnswer": "Without oxygen as the final electron acceptor, the electron transport chain stops and cannot oxidize NADH back to NAD+. Because glycolysis requires NAD+ as an electron carrier during its payoff phase, depleting the NAD+ supply halts glycolysis. Fermentation transfers electrons from NADH to pyruvate (or its derivatives) to regenerate NAD+.",
+      "rubricPoints": [
+        "Without oxygen, the electron transport chain halts and NADH accumulates while NAD+ is depleted",
+        "Glycolysis depends on available NAD+ to continue oxidizing glucose",
+        "Fermentation regenerates NAD+ by transferring electrons from NADH back to pyruvate or its derivatives"
+      ],
+      "explanation": "Glycolysis needs a continuous supply of oxidized NAD+, which the ETC normally restores aerobically and fermentation restores anaerobically.",
+      "sourceIds": ["s2", "s7"]
+    }
+  ]
+}
