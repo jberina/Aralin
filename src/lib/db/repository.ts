@@ -196,7 +196,12 @@ export async function deleteLesson(lessonId: string): Promise<void> {
 export async function getUserPreferences(): Promise<UserPreferences> {
   const db = getAralinDb();
   const existing = await db.preferences.get("preferences");
-  if (existing) return existing;
+  if (existing) {
+    return {
+      ...existing,
+      theme: "light",
+    };
+  }
 
   const fallback: UserPreferences = {
     id: "preferences",
@@ -209,13 +214,14 @@ export async function getUserPreferences(): Promise<UserPreferences> {
 }
 
 export async function updateUserPreferences(
-  patch: Partial<Pick<UserPreferences, "defaultLanguage" | "theme">>
+  patch: Partial<Pick<UserPreferences, "defaultLanguage">>
 ): Promise<UserPreferences> {
   const db = getAralinDb();
   const current = await getUserPreferences();
   const next: UserPreferences = {
     ...current,
     ...patch,
+    theme: "light",
     updatedAt: new Date().toISOString(),
   };
   await db.preferences.put(next);

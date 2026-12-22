@@ -116,6 +116,6 @@ export interface Lesson {
 export interface UserPreferences {
   id: "preferences";
   defaultLanguage: LanguageCode;
-  theme: "light" | "dark" | "system";
+  theme: "light";
   updatedAt: string;
 }

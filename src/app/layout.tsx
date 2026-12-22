@@ -58,10 +58,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf9f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#161614" },
-  ],
+  themeColor: "#f4f1ea",
 };
 
 export const metadata: Metadata = {
@@ -73,22 +70,6 @@ export const metadata: Metadata = {
     "Turn PDFs and lecture notes into citation-linked summaries, spaced-repetition flashcards, rubric-graded quizzes, and printable A4 PDF study handouts in English and Filipino.",
 };
 
-const themeInitScript = `
-(function() {
-  try {
-    var saved = localStorage.getItem('aralin-theme');
-    var dark = saved === 'dark' || (saved === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    if (dark) {
-      document.documentElement.classList.add('dark');
-      document.documentElement.style.colorScheme = 'dark';
-    } else {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.style.colorScheme = 'light';
-    }
-  } catch (e) {}
-})();
-`;
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -97,12 +78,8 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      suppressHydrationWarning
       className={`${newsreader.variable} ${jakarta.variable} ${jetbrains.variable} ${interTight.variable} ${inter.variable}`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-      </head>
       <body className="min-h-dvh bg-bg text-ink antialiased overflow-x-clip">
         <ThemeProvider>
           <ToastProvider>

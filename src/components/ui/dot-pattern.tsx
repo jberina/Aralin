@@ -27,7 +27,7 @@ export function DotPattern({
     <svg
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-0 h-full w-full fill-border-strong/55 dark:fill-border-strong/40",
+        "pointer-events-none absolute inset-0 h-full w-full fill-border-strong/55",
         className
       )}
       {...props}

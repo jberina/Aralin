@@ -116,6 +116,11 @@
   cursor: grabbing;
 }
 
+.folio-book.is-decorative {
+  pointer-events: none;
+  cursor: default;
+}
+
 .folio-book:focus-visible .folio-front {
   box-shadow: 0 0 0 3px #141414, 0 0 0 5px #f4f1ea;
 }

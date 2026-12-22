@@ -37,7 +37,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex items-center rounded-xl border border-border bg-surface-subtle/75 p-1",
+        "inline-flex items-center rounded-full border border-border bg-white/80 p-1 shadow-[0_6px_18px_-14px_rgba(20,20,20,0.2)]",
         className
       )}
     >
@@ -51,16 +51,16 @@ export function SegmentedControl<T extends string>({
             aria-checked={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors cursor-pointer select-none",
+              "relative inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition-colors cursor-pointer select-none",
               size === "sm" ? "px-3 py-1 text-xs" : "px-3.5 py-1.5 text-xs",
-              active ? "text-white" : "text-ink-secondary hover:text-ink"
+              active ? "text-[#f4f1ea]" : "text-ink-secondary hover:text-ink"
             )}
           >
             {active && (
               <motion.span
                 layoutId={layoutId}
                 transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                className="absolute inset-0 rounded-lg bg-accent shadow-xs"
+                className="absolute inset-0 rounded-full bg-[#141414] shadow-xs"
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
