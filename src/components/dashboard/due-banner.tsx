@@ -6,7 +6,6 @@ import { ArrowRight, CheckCircle2, Play, Plus } from "lucide-react";
 import { ProgressRing } from "@/components/motion/progress-ring";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { MagicCard } from "@/components/ui/magic-card";
-import { BorderBeam } from "@/components/ui/border-beam";
 import { DotPattern } from "@/components/ui/dot-pattern";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
 
@@ -29,7 +28,6 @@ export function DueBanner({
 }: DueBannerProps) {
   return (
     <MagicCard className="relative p-5 sm:p-6 bg-white/85">
-      {totalDue > 0 && <BorderBeam duration={8} />}
       <DotPattern
         width={20}
         height={20}

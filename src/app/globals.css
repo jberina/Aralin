@@ -207,43 +207,9 @@ a {
   animation: shimmer-sweep 4.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
-@property --beam-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
-@keyframes border-beam-spin {
-  to {
-    --beam-angle: 360deg;
-  }
-}
-
-.border-beam-ring {
-  padding: 1.5px;
-  background: conic-gradient(
-    from var(--beam-angle),
-    transparent 0deg,
-    transparent 290deg,
-    var(--accent) 330deg,
-    var(--highlight) 350deg,
-    transparent 360deg
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: border-beam-spin var(--beam-duration, 6s) linear infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .shimmer-sheen,
-  .animate-shimmer,
-  .border-beam-ring {
+  .animate-shimmer {
     animation: none;
-  }
-  .border-beam-ring {
-    background: none;
   }
 }

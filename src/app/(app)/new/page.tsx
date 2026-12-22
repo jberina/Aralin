@@ -45,7 +45,6 @@ import { PageTransition } from "@/components/motion/page-transition";
 import { AnimatedTabs } from "@/components/motion/animated-tabs";
 import { SegmentedControl } from "@/components/motion/segmented-control";
 import { BlurFade } from "@/components/ui/blur-fade";
-import { BorderBeam } from "@/components/ui/border-beam";
 import { DotPattern } from "@/components/ui/dot-pattern";
 import { MagicCard } from "@/components/ui/magic-card";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
@@ -412,7 +411,6 @@ export default function NewLessonPage() {
       {authReady && !connected ? (
         <BlurFade delay={0.08}>
           <MagicCard className="relative overflow-hidden bg-white/90 p-6 sm:p-10">
-            <BorderBeam duration={8} />
             <DotPattern
               width={22}
               height={22}
@@ -522,8 +520,6 @@ export default function NewLessonPage() {
               />
             ) : (
               <MagicCard className="relative bg-white/90 p-5 sm:p-7">
-                {canSubmit && <BorderBeam duration={7} />}
-
                 <form onSubmit={handleGenerate} className="space-y-6">
                   <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
                     <div className="space-y-1.5">

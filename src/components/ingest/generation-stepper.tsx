@@ -3,7 +3,6 @@
 import React from "react";
 import { motion } from "motion/react";
 import { Check, Loader2 } from "lucide-react";
-import { BorderBeam } from "@/components/ui/border-beam";
 
 export type PipelineStage =
   | "idle"
@@ -64,8 +63,6 @@ export function GenerationStepper({
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-border bg-surface p-6 sm:p-7 card-shadow space-y-5">
-      <BorderBeam duration={5} />
-
       <div className="relative z-10 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-display text-2xl font-semibold text-ink">

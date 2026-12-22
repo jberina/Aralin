@@ -25,7 +25,6 @@ import { useAiAccount } from "@/components/auth/gemini-account-provider";
 import { PageTransition } from "@/components/motion/page-transition";
 import { SegmentedControl } from "@/components/motion/segmented-control";
 import { BlurFade } from "@/components/ui/blur-fade";
-import { BorderBeam } from "@/components/ui/border-beam";
 import { DotPattern } from "@/components/ui/dot-pattern";
 import { MagicCard } from "@/components/ui/magic-card";
 import { NumberTicker } from "@/components/ui/number-ticker";
@@ -257,7 +256,6 @@ export default function SettingsPage() {
       {/* Full-Width Study Archive & Compiled All-Topics Summary PDF Book */}
       <BlurFade delay={0.14}>
         <MagicCard className="relative overflow-hidden bg-white/90 p-6 sm:p-7">
-          {counts.lessons > 0 && <BorderBeam duration={9} />}
           <DotPattern
             width={22}
             height={22}

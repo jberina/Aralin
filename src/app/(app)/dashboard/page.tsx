@@ -12,7 +12,6 @@ import { SegmentedControl } from "@/components/motion/segmented-control";
 import { DueBanner } from "@/components/dashboard/due-banner";
 import { LessonCard } from "@/components/dashboard/lesson-card";
 import { BlurFade } from "@/components/ui/blur-fade";
-import { BorderBeam } from "@/components/ui/border-beam";
 import { DotPattern } from "@/components/ui/dot-pattern";
 import { MagicCard } from "@/components/ui/magic-card";
 import { ShimmerButton } from "@/components/ui/shimmer-button";
@@ -246,7 +245,6 @@ export default function DashboardPage() {
       ) : filteredRows.length === 0 ? (
         <BlurFade delay={0.08}>
           <MagicCard className="relative overflow-hidden bg-white/85 p-10 sm:p-14 text-center">
-            {rows.length === 0 && <BorderBeam duration={9} />}
             <DotPattern
               width={22}
               height={22}
