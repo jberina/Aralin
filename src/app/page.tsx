@@ -1,5 +1,5 @@
-import { ParticleLanding } from "@/components/landing/particle-landing";
+import { BookOrbitHero } from "@/components/landing/book-orbit-hero";
 
 export default function LandingPage() {
-  return <ParticleLanding />;
+  return <BookOrbitHero />;
 }

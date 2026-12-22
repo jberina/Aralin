@@ -76,7 +76,17 @@ export default function NewLessonPage() {
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
 
   useEffect(() => {
-    void getDefaultLanguage().then((lang) => setLanguage(lang));
+    const params = new URLSearchParams(window.location.search);
+    const presetTopic = params.get("topic")?.trim();
+    const presetLang = params.get("lang")?.trim();
+    if (presetTopic) {
+      setTitle(presetTopic.slice(0, 110));
+    }
+    if (presetLang === "en" || presetLang === "fil") {
+      setLanguage(presetLang);
+    } else {
+      void getDefaultLanguage().then((lang) => setLanguage(lang));
+    }
     void fetch("/api/quota", {
       cache: "no-store",
       headers: getAiRequestHeaders(),

@@ -38,6 +38,22 @@ const jetbrains = localFont({
   display: "swap",
 });
 
+const interTight = localFont({
+  src: "../../public/fonts/inter-tight-latin.woff2",
+  weight: "500 700",
+  style: "normal",
+  variable: "--font-inter-tight",
+  display: "swap",
+});
+
+const inter = localFont({
+  src: "../../public/fonts/inter-latin.woff2",
+  weight: "400 600",
+  style: "normal",
+  variable: "--font-inter",
+  display: "swap",
+});
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -82,7 +98,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${newsreader.variable} ${jakarta.variable} ${jetbrains.variable}`}
+      className={`${newsreader.variable} ${jakarta.variable} ${jetbrains.variable} ${interTight.variable} ${inter.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
