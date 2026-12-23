@@ -618,7 +618,7 @@ export function BookOrbitHero() {
       {/*  CENTER HERO COPY + INLINE MINI-BOOK + REDIRECT CTAs              */}
       {/* ================================================================= */}
       <main className="folio-hero-copy">
-        <h1 className="folio-display max-w-[16ch] text-[clamp(38px,5.6vw,84px)] font-medium leading-[0.98] tracking-[-0.04em] text-[#141414]">
+        <h1 className="folio-display max-w-[16ch] text-[clamp(30px,6.2vw,84px)] font-medium leading-[0.98] tracking-[-0.04em] text-[#141414]">
           <span className="folio-line-mask">
             <span className="folio-line-inner">One Space for</span>
           </span>

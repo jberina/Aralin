@@ -26,7 +26,7 @@ export function BlurFade({
   const prefersReduced = useReducedMotion();
 
   if (prefersReduced) {
-    return <div className={className}>{children}</div>;
+    return <div className={cn("min-w-0", className)}>{children}</div>;
   }
 
   return (
@@ -38,7 +38,7 @@ export function BlurFade({
         duration,
         ease: [0.16, 1, 0.3, 1],
       }}
-      className={cn(className)}
+      className={cn("min-w-0", className)}
     >
       {children}
     </motion.div>

@@ -260,6 +260,21 @@ export async function consumeLessonQuotaAndIssueToken(
   };
 }
 
+/**
+ * Issues a signed generationToken for BYOK Open Source providers (Groq, OpenRouter,
+ * DeepSeek, Custom) without consuming Aralin's daily guest quota.
+ */
+export function issueByokGenerationToken(request: NextRequest): string {
+  const { dayKey } = getDayWindow();
+  const ipHash = hashIp(getClientIp(request));
+  return encodeSignedToken<GenerationTokenPayload>({
+    lessonJobId: crypto.randomUUID(),
+    dayKey,
+    exp: Date.now() + GENERATION_TOKEN_TTL_MS,
+    ipHash,
+  });
+}
+
 export function attachQuotaCookie(
   response: NextResponse,
   cookieValue: string,

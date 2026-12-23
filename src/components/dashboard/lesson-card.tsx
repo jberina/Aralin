@@ -110,7 +110,7 @@ export function LessonCard({
               href={`/lessons/${lesson.id}`}
               className="mt-3.5 block focus-visible:rounded-md"
             >
-              <h3 className="font-editorial text-[21px] font-semibold leading-tight tracking-[-0.025em] text-ink transition-colors group-hover:text-accent">
+              <h3 className="font-editorial text-[21px] font-semibold leading-tight tracking-[-0.025em] text-ink transition-colors group-hover:text-accent break-words [overflow-wrap:anywhere]">
                 {lesson.title}
               </h3>
               {lesson.summary?.tldr && (

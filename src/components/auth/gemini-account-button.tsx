@@ -52,7 +52,7 @@ export function GeminiAccountButton({ className }: GeminiAccountButtonProps) {
       onClick={openConnectDialog}
       title={`${activeProviderLabel} · ${activeModelLabel}`}
       className={cn(
-        "inline-flex h-8 max-w-[180px] sm:max-w-[230px] items-center gap-1.5 rounded-full border border-border-strong bg-surface px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent-border cursor-pointer select-none",
+        "inline-flex h-8 max-w-[155px] sm:max-w-[230px] items-center gap-1.5 rounded-full border border-border-strong bg-white/85 px-2.5 text-xs font-medium text-ink transition-colors hover:border-accent-border cursor-pointer select-none",
         className
       )}
     >

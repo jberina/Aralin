@@ -49,7 +49,7 @@ export function SummaryView({
         };
 
   return (
-    <div className="space-y-8 pb-8 max-w-[74ch]">
+    <div className="space-y-8 pb-8 max-w-[74ch] min-w-0 break-words">
       <section className="rounded-2xl border border-border bg-surface-subtle/75 p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-accent-ink">
@@ -91,7 +91,7 @@ export function SummaryView({
                       aria-hidden="true"
                       className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
                     />
-                    <span className="flex-1">
+                    <span className="min-w-0 flex-1 break-words">
                       <span className="text-ink">{bullet.text}</span>
                       {bullet.sourceIds.length > 0 && (
                         <span className="ml-1.5 inline-flex flex-wrap items-center gap-1 align-baseline">

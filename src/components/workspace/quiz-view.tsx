@@ -221,7 +221,7 @@ export function QuizView({
   }
 
   return (
-    <div className="space-y-8 pb-8 max-w-[74ch]">
+    <div className="space-y-8 pb-8 max-w-[74ch] min-w-0 break-words">
       {/* Quiz status bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 sm:px-5 paper-shadow">
         <div>
@@ -381,7 +381,7 @@ export function QuizView({
                           <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-current/25 font-mono text-[11px] font-semibold">
                             {String.fromCharCode(65 + optIdx)}
                           </span>
-                          <span className="flex-1 leading-relaxed">{opt}</span>
+                          <span className="min-w-0 flex-1 leading-relaxed break-words">{opt}</span>
                           {answered && isRightOption && (
                             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
                           )}

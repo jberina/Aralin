@@ -1,8 +1,12 @@
 import { generateText, Output } from "ai";
 import type { z } from "zod";
 import {
+  DEFAULT_OPENSOURCE_MODEL,
   getStudyModel,
   isCloudCredentialsValid,
+  resolveOpenSourceApiKey,
+  sanitizeModelId,
+  sanitizeOpenSourceBaseUrl,
   type CloudAuthCredentials,
 } from "./provider";
 import {
@@ -37,7 +41,9 @@ function assertCloudConnected(creds: CloudAuthCredentials): void {
     throw new AiConfigurationError(
       creds.provider === "claude"
         ? "Sign in to your Claude account to generate lessons with Claude."
-        : "Sign in to your Gemini account to generate lessons with Gemini."
+        : creds.provider === "opensource"
+          ? "Connect an Open Source provider API key (Groq, OpenRouter, DeepSeek, or Custom) first."
+          : "Sign in to your Gemini account to generate lessons with Gemini."
     );
   }
 }
@@ -57,10 +63,21 @@ export function sanitizeSourceIds(
   return unique.length > 0 ? unique : [fallbackId];
 }
 
+/**
+ * Strips <think>...</think> reasoning traces (emitted by Qwen 3/3.5 and DeepSeek-R1)
+ * before extracting and parsing the JSON object payload.
+ */
+export function stripReasoningTags(rawText: string): string {
+  return rawText
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/<think>[\s\S]*$/gi, "")
+    .trim();
+}
+
 export function extractJsonBlock(rawText: string): unknown {
-  const trimmed = rawText.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1].trim() : trimmed;
+  const cleaned = stripReasoningTags(rawText);
+  const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenced ? fenced[1].trim() : cleaned;
   const start = candidate.indexOf("{");
   const end = candidate.lastIndexOf("}");
   const slice =
@@ -71,7 +88,95 @@ export function extractJsonBlock(rawText: string): unknown {
 }
 
 /**
- * Universal structured output runner across ALL Gemini and Claude models.
+ * Runs an OpenAI-compatible chat completion for Open Source cloud providers
+ * (Groq, OpenRouter, DeepSeek, Together, Fireworks, Cerebras, vLLM).
+ */
+async function callOpenSourceChatJson(params: {
+  creds: CloudAuthCredentials;
+  system: string;
+  prompt: string;
+  temperature: number;
+  jsonHint: string;
+}): Promise<string> {
+  const baseUrl = sanitizeOpenSourceBaseUrl(params.creds.openSourceBaseUrl);
+  const apiKey = resolveOpenSourceApiKey(params.creds.openSourceApiKey);
+  if (!apiKey) {
+    throw new AiConfigurationError(
+      "Connect an Open Source provider API key first."
+    );
+  }
+  const modelId = sanitizeModelId(params.creds.model, DEFAULT_OPENSOURCE_MODEL);
+
+  const userContent = [
+    params.prompt,
+    "",
+    "IMPORTANT OUTPUT FORMAT:",
+    "Return ONLY valid raw JSON (no markdown code fences, no commentary) matching this exact shape:",
+    params.jsonHint,
+  ].join("\n");
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${apiKey}`,
+  };
+  if (baseUrl.includes("openrouter.ai")) {
+    headers["HTTP-Referer"] = "https://aralin.vercel.app";
+    headers["X-Title"] = "Aralin Study Room";
+  }
+
+  const sendRequest = async (useJsonMode: boolean) => {
+    const body: Record<string, unknown> = {
+      model: modelId,
+      temperature: params.temperature,
+      messages: [
+        { role: "system", content: params.system },
+        { role: "user", content: userContent },
+      ],
+    };
+    if (useJsonMode && !/reasoner|deepseek-r1/i.test(modelId)) {
+      body.response_format = { type: "json_object" };
+    }
+    return fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+  };
+
+  let res = await sendRequest(true);
+  // Some open-weight endpoints reject response_format; retry once without it
+  if (!res.ok && res.status === 400) {
+    const errText = await res.clone().text().catch(() => "");
+    if (/response_format|json_object/i.test(errText)) {
+      res = await sendRequest(false);
+    }
+  }
+
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => null);
+    const apiMsg =
+      errBody?.error?.message ||
+      (res.status === 401 || res.status === 403
+        ? "Your Open Source API key was rejected. Check your key in Settings."
+        : res.status === 429
+          ? "Rate limit reached on your Open Source provider. Wait a moment or switch models."
+          : `Open Source provider returned status ${res.status}.`);
+    throw new Error(apiMsg);
+  }
+
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = data.choices?.[0]?.message?.content ?? "";
+  if (!content.trim()) {
+    throw new Error("The selected open-source model returned an empty response.");
+  }
+  return content;
+}
+
+/**
+ * Universal structured output runner across ALL Gemini, Claude, and Open Source models.
  */
 async function generateValidatedObject<TSchema extends z.ZodTypeAny>(params: {
   creds: CloudAuthCredentials;
@@ -81,6 +186,31 @@ async function generateValidatedObject<TSchema extends z.ZodTypeAny>(params: {
   temperature: number;
   jsonHint: string;
 }): Promise<z.infer<TSchema>> {
+  if (params.creds.provider === "opensource") {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const text = await callOpenSourceChatJson({
+        creds: params.creds,
+        system: params.system,
+        prompt:
+          attempt === 0
+            ? params.prompt
+            : `${params.prompt}\n\nYour previous reply was not valid JSON. Output ONLY a single strict JSON object.`,
+        temperature: attempt === 0 ? params.temperature : 0.1,
+        jsonHint: params.jsonHint,
+      });
+      try {
+        const parsedJson = extractJsonBlock(text);
+        return params.schema.parse(parsedJson);
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError instanceof Error
+      ? lastError
+      : new Error("Could not parse structured JSON from open-source model.");
+  }
+
   const model = getStudyModel(params.creds);
 
   try {

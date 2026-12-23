@@ -60,15 +60,26 @@ export function GenerationStepper({
   statusNote,
 }: GenerationStepperProps) {
   const currentIdx = ORDER.indexOf(stage);
+  const activeStepNumber = Math.min(4, Math.max(1, currentIdx));
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-border bg-surface p-6 sm:p-7 card-shadow space-y-5">
-      <div className="relative z-10 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-display text-2xl font-semibold text-ink">
+    <div className="relative w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-white/95 p-4 sm:p-7 card-shadow space-y-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-accent-ink">
+              Step {activeStepNumber} of 4
+            </span>
+            {chunkCount ? (
+              <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                {chunkCount} sections
+              </span>
+            ) : null}
+          </div>
+          <h2 className="font-editorial text-xl sm:text-2xl font-semibold tracking-[-0.025em] text-ink">
             Building your lesson
           </h2>
-          <p className="mt-1 text-xs text-ink-secondary truncate">
+          <p className="text-xs leading-relaxed text-ink-secondary break-words">
             {statusNote
               ? statusNote
               : chunkCount
@@ -76,10 +87,12 @@ export function GenerationStepper({
                 : "Reading your notes and checking citations..."}
           </p>
         </div>
-        <Loader2 className="h-5 w-5 animate-spin text-accent shrink-0" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+          <Loader2 className="h-4 w-4 animate-spin" />
+        </div>
       </div>
 
-      <div className="relative z-10 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+      <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
         <motion.div
           className="h-full rounded-full bg-accent"
           initial={{ width: "10%" }}
@@ -91,7 +104,7 @@ export function GenerationStepper({
         <div className="animate-shimmer pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
       </div>
 
-      <ol className="relative z-10 space-y-3">
+      <ol className="space-y-2.5 sm:space-y-3">
         {STEPS.map((step) => {
           const stepIdx = ORDER.indexOf(step.id);
           const isDone = currentIdx > stepIdx;
@@ -102,14 +115,14 @@ export function GenerationStepper({
               key={step.id}
               initial={false}
               animate={{
-                opacity: isDone || isActive ? 1 : 0.48,
+                opacity: isDone || isActive ? 1 : 0.5,
               }}
-              className={`flex items-start gap-3.5 rounded-xl border px-4 py-3 transition-colors ${
+              className={`flex min-w-0 items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors sm:px-4 ${
                 isActive
-                  ? "border-accent-border bg-accent-soft/45"
+                  ? "border-accent-border bg-accent-soft/50"
                   : isDone
-                    ? "border-success-border/60 bg-success-soft/35"
-                    : "border-border bg-bg/50"
+                    ? "border-success-border/65 bg-success-soft/40"
+                    : "border-border bg-bg/55"
               }`}
             >
               <span
@@ -118,7 +131,7 @@ export function GenerationStepper({
                     ? "border-success bg-success text-white"
                     : isActive
                       ? "border-accent bg-accent text-white"
-                      : "border-border-strong bg-surface text-ink-muted"
+                      : "border-border-strong bg-white text-ink-muted"
                 }`}
               >
                 {isDone ? (
@@ -131,8 +144,10 @@ export function GenerationStepper({
               </span>
 
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-ink">{step.label}</p>
-                <p className="mt-0.5 text-xs text-ink-secondary">
+                <p className="text-sm font-semibold text-ink break-words">
+                  {step.label}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary break-words">
                   {step.detail}
                 </p>
               </div>

@@ -1,10 +1,13 @@
 import {
   DEFAULT_CLAUDE_MODEL,
   DEFAULT_GEMINI_MODEL,
+  DEFAULT_OPENSOURCE_BASE_URL,
+  DEFAULT_OPENSOURCE_MODEL,
   sanitizeModelId,
   type AiProviderKind,
   type DiscoveredModel,
   type LocalAiEngine,
+  type OpenSourcePresetId,
 } from "./provider";
 import {
   DEFAULT_OLLAMA_URL,
@@ -21,6 +24,12 @@ const KEY_GEMINI_CACHE = "aralin-gemini-models-cache";
 const KEY_CLAUDE_API = "aralin-claude-api-key";
 const KEY_CLAUDE_MODEL = "aralin-claude-model";
 const KEY_CLAUDE_CACHE = "aralin-claude-models-cache";
+
+const KEY_OS_PRESET = "aralin-opensource-preset";
+const KEY_OS_BASE_URL = "aralin-opensource-base-url";
+const KEY_OS_API = "aralin-opensource-api-key";
+const KEY_OS_MODEL = "aralin-opensource-model";
+const KEY_OS_CACHE = "aralin-opensource-models-cache";
 
 const KEY_LOCAL_CONFIG = "aralin-local-ai-config";
 
@@ -52,7 +61,14 @@ function safeSet(key: string, value: string): void {
 
 export function getSavedActiveProvider(): AiProviderKind | null {
   const val = safeGet(KEY_ACTIVE_PROVIDER);
-  if (val === "gemini" || val === "claude" || val === "local") return val;
+  if (
+    val === "gemini" ||
+    val === "claude" ||
+    val === "opensource" ||
+    val === "local"
+  ) {
+    return val;
+  }
   return null;
 }
 
@@ -160,6 +176,71 @@ export function clearClaudeSession(): void {
   safeSet(KEY_CLAUDE_CACHE, "");
 }
 
+/* ---------- Open Source Cloud (Groq / OpenRouter / DeepSeek / Custom) ---------- */
+
+export function getSavedOpenSourcePreset(): OpenSourcePresetId {
+  const val = safeGet(KEY_OS_PRESET);
+  if (
+    val === "groq" ||
+    val === "openrouter" ||
+    val === "deepseek" ||
+    val === "custom"
+  ) {
+    return val;
+  }
+  return "groq";
+}
+
+export function setSavedOpenSourcePreset(preset: OpenSourcePresetId): void {
+  safeSet(KEY_OS_PRESET, preset);
+}
+
+export function getSavedOpenSourceBaseUrl(): string {
+  return safeGet(KEY_OS_BASE_URL).trim() || DEFAULT_OPENSOURCE_BASE_URL;
+}
+
+export function setSavedOpenSourceBaseUrl(url: string): void {
+  safeSet(KEY_OS_BASE_URL, url.trim() || DEFAULT_OPENSOURCE_BASE_URL);
+}
+
+export function getSavedClientOpenSourceKey(): string {
+  return safeGet(KEY_OS_API).trim();
+}
+
+export function setSavedClientOpenSourceKey(key: string): void {
+  safeSet(KEY_OS_API, key.trim());
+}
+
+export function getSavedOpenSourceModel(): string {
+  return sanitizeModelId(safeGet(KEY_OS_MODEL), DEFAULT_OPENSOURCE_MODEL);
+}
+
+export function setSavedOpenSourceModel(modelId: string): string {
+  const clean = sanitizeModelId(modelId, DEFAULT_OPENSOURCE_MODEL);
+  safeSet(KEY_OS_MODEL, clean);
+  return clean;
+}
+
+export function getCachedOpenSourceModels(): DiscoveredModel[] {
+  const raw = safeGet(KEY_OS_CACHE);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as DiscoveredModel[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function setCachedOpenSourceModels(models: DiscoveredModel[]): void {
+  safeSet(KEY_OS_CACHE, JSON.stringify(models));
+}
+
+export function clearOpenSourceSession(): void {
+  safeSet(KEY_OS_API, "");
+  safeSet(KEY_OS_CACHE, "");
+}
+
 /* ---------- Local AI ---------- */
 
 export function getSavedLocalAiConfig(): LocalAiConfig {
@@ -204,6 +285,15 @@ export function getAiRequestHeaders(
 
   if (active === "local") {
     headers["x-ai-provider"] = "local";
+    return headers;
+  }
+
+  if (active === "opensource") {
+    const osKey = getSavedClientOpenSourceKey();
+    headers["x-ai-provider"] = "opensource";
+    if (osKey) headers["x-opensource-api-key"] = osKey;
+    headers["x-opensource-base-url"] = getSavedOpenSourceBaseUrl();
+    headers["x-ai-model"] = getSavedOpenSourceModel();
     return headers;
   }
 

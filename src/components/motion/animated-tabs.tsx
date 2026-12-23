@@ -30,7 +30,7 @@ export function AnimatedTabs<T extends string>({
     <div
       role="tablist"
       className={cn(
-        "flex items-center gap-1 border-b border-border w-full overflow-x-auto",
+        "flex w-full min-w-0 items-center border-b border-border overflow-x-auto sm:gap-1",
         className
       )}
     >
@@ -44,18 +44,18 @@ export function AnimatedTabs<T extends string>({
             aria-selected={isActive}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "relative inline-flex shrink-0 whitespace-nowrap items-center gap-2 px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer select-none touch-manipulation",
+              "relative inline-flex flex-1 sm:flex-none shrink-0 whitespace-nowrap items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium transition-colors cursor-pointer select-none touch-manipulation",
               isActive
                 ? "text-ink"
                 : "text-ink-muted hover:text-ink-secondary"
             )}
           >
-            {tab.icon}
+            <span className="shrink-0">{tab.icon}</span>
             <span>{tab.label}</span>
             {typeof tab.count === "number" && (
               <span
                 className={cn(
-                  "rounded-full px-1.5 py-0.5 font-mono text-[11px] tabular-nums transition-colors",
+                  "rounded-full px-1.5 py-0.5 font-mono text-[10px] sm:text-[11px] tabular-nums transition-colors",
                   isActive
                     ? "bg-accent-soft text-accent-ink"
                     : "bg-surface-subtle text-ink-muted"
@@ -68,7 +68,7 @@ export function AnimatedTabs<T extends string>({
               <motion.span
                 layoutId={layoutId}
                 transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                className="absolute inset-x-1 -bottom-[1px] h-[2px] rounded-full bg-accent"
+                className="pointer-events-none absolute inset-x-1.5 bottom-0 h-[2.5px] rounded-full bg-accent"
               />
             )}
           </button>

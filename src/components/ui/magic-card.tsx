@@ -46,7 +46,7 @@ export function MagicCard({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       className={cn(
-        "group relative overflow-hidden rounded-2xl border border-border bg-surface paper-shadow transition-colors duration-200 hover:border-accent-border",
+        "group relative min-w-0 overflow-hidden rounded-2xl border border-border bg-surface paper-shadow transition-colors duration-200 hover:border-accent-border",
         className
       )}
       {...props}
@@ -56,7 +56,7 @@ export function MagicCard({
         style={{ background: spotlight }}
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
       />
-      <div className="relative z-10 h-full">{children}</div>
+      <div className="relative z-10 h-full min-w-0">{children}</div>
     </div>
   );
 }

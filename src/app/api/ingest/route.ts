@@ -4,10 +4,12 @@ import { extractTextFromFile, IngestionError } from "@/lib/ingest/extract";
 import {
   attachQuotaCookie,
   consumeLessonQuotaAndIssueToken,
+  issueByokGenerationToken,
 } from "@/lib/security/rate-limit";
 import {
   DEFAULT_CLAUDE_MODEL,
   DEFAULT_GEMINI_MODEL,
+  DEFAULT_OPENSOURCE_MODEL,
   extractCloudCredentialsFromHeaders,
   isCloudCredentialsValid,
   sanitizeModelId,
@@ -29,7 +31,9 @@ export async function POST(request: NextRequest) {
           error:
             requestedProvider === "claude"
               ? "Connect your Claude account before creating a lesson with Claude."
-              : "Connect your Gemini account, Claude account, or switch to Local AI before creating a lesson.",
+              : requestedProvider === "opensource"
+                ? "Connect an Open Source API key (Groq, OpenRouter, DeepSeek, or Custom) first."
+                : "Connect your Gemini, Claude, or Open Source account, or switch to Local AI before creating a lesson.",
           code: "AI_AUTH_REQUIRED",
         },
         { status: 401 }
@@ -95,6 +99,21 @@ export async function POST(request: NextRequest) {
         wordCount: chunked.wordCount,
         truncated: chunked.truncated,
         provider: "local",
+      });
+    }
+
+    // BYOK Open Source cloud providers (Groq, OpenRouter, DeepSeek, Custom) bypass the guest quota
+    if (requestedProvider === "opensource") {
+      const generationToken = issueByokGenerationToken(request);
+      return NextResponse.json({
+        title: customTitle || chunked.suggestedTitle,
+        sourceType,
+        chunks: chunked.chunks,
+        wordCount: chunked.wordCount,
+        truncated: chunked.truncated,
+        generationToken,
+        provider: "opensource",
+        model: sanitizeModelId(cloud.model, DEFAULT_OPENSOURCE_MODEL),
       });
     }
 

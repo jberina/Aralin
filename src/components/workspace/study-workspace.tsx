@@ -168,7 +168,7 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
               {lesson.language === "fil" ? "Filipino (FIL)" : "English (EN)"}
             </Badge>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-ink truncate">
+          <h1 className="font-editorial text-2xl sm:text-3xl font-semibold leading-tight tracking-[-0.025em] text-ink line-clamp-2 break-words [overflow-wrap:anywhere]">
             {lesson.title}
           </h1>
         </div>
@@ -179,7 +179,7 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
             variant="outline"
             size="sm"
             onClick={() => setShowDesktopSource((s) => !s)}
-            className="hidden lg:inline-flex"
+            className="hidden lg:inline-flex rounded-full bg-white"
           >
             {showDesktopSource ? (
               <>
@@ -199,7 +199,7 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
             variant="outline"
             size="sm"
             onClick={() => setMobileSourceOpen(true)}
-            className="lg:hidden"
+            className="lg:hidden rounded-full bg-white"
           >
             <BookOpen className="h-4 w-4" />
             <span>Source ({lesson.rawChunks.length})</span>
@@ -211,6 +211,7 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
               size="sm"
               disabled={exportingPdf}
               onClick={() => void handleExportPdf()}
+              className="rounded-full bg-white"
             >
               {exportingPdf ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -223,7 +224,7 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
 
           {flashcards.length > 0 && (
             <Link href={`/lessons/${lesson.id}/review`}>
-              <Button size="sm">
+              <Button size="sm" className="rounded-full">
                 <Play className="h-3.5 w-3.5 fill-current" />
                 <span>
                   Review{dueCount > 0 ? ` (${dueCount})` : ""}
@@ -236,7 +237,7 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
 
       {/* Split-pane Study Surface (Desktop 38% Source | 62% Study Tabs) */}
       <div
-        className={`mt-5 grid gap-6 ${
+        className={`mt-5 grid grid-cols-1 gap-6 ${
           showDesktopSource ? "lg:grid-cols-[38%_minmax(0,1fr)]" : "grid-cols-1"
         }`}
       >
@@ -322,10 +323,10 @@ export function StudyWorkspace({ lessonId }: StudyWorkspaceProps) {
         </div>
       </div>
 
-      {/* Mobile Source Drawer */}
+      {/* Mobile Source Drawer (z-60 cleanly above bottom nav) */}
       <AnimatePresence>
         {mobileSourceOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="fixed inset-0 z-[60] lg:hidden">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}

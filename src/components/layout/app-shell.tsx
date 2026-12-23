@@ -24,7 +24,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Shared warm archival paper grain matching the Study Room landing page */}
       <div
         aria-hidden="true"
-        className="study-room-grain pointer-events-none fixed inset-0 z-50"
+        className="study-room-grain pointer-events-none fixed inset-0 z-[1]"
       />
 
       {/* Editorial Frosted Top Navigation (harmonized with Study Room landing) */}

@@ -25,35 +25,131 @@ import type {
   SourceChunk,
 } from "@/lib/db/types";
 
+export type WebGpuTier = "compact" | "balanced" | "powerhouse";
+
 export interface CuratedWebGpuModel {
   id: string;
   label: string;
+  tier: WebGpuTier;
+  vramMB: number;
   sizeLabel: string;
   description: string;
 }
 
 export const CURATED_WEBGPU_MODELS: CuratedWebGpuModel[] = [
+  // Compact / Mobile-safe (~1.6–2.3 GB VRAM)
   {
     id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
-    label: "Qwen 2.5 1.5B (Recommended)",
-    sizeLabel: "~1.0 GB",
-    description: "Strong multilingual English and Filipino reasoning, cached locally in browser.",
+    label: "Qwen 2.5 1.5B",
+    tier: "compact",
+    vramMB: 1630,
+    sizeLabel: "~1.6 GB VRAM",
+    description: "Lightweight, fast multilingual English and Filipino study model.",
   },
   {
-    id: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
-    label: "Llama 3.2 1B (Fast)",
-    sizeLabel: "~0.7 GB",
-    description: "Lightest download for quick summaries and flashcards.",
+    id: "Qwen3.5-2B-q4f16_1-MLC",
+    label: "Qwen 3.5 2B",
+    tier: "compact",
+    vramMB: 2245,
+    sizeLabel: "~2.2 GB VRAM",
+    description: "Next-gen compact model with sharper structured JSON and recall questions.",
   },
   {
-    id: "Qwen2.5-3B-Instruct-q4f16_1-MLC",
-    label: "Qwen 2.5 3B (Higher quality)",
-    sizeLabel: "~2.0 GB",
-    description: "Richer conceptual flashcards and rubrics on desktops with 8GB+ RAM.",
+    id: "Llama-3.2-3B-Instruct-q4f16_1-MLC",
+    label: "Llama 3.2 3B",
+    tier: "compact",
+    vramMB: 2264,
+    sizeLabel: "~2.3 GB VRAM",
+    description: "Meta's compact 3B model for clean summaries on laptops and modern tablets.",
+  },
+
+  // Balanced Laptop (~3.4–3.9 GB VRAM)
+  {
+    id: "Qwen3.5-4B-q4f16_1-MLC",
+    label: "Qwen 3.5 4B (Recommended)",
+    tier: "balanced",
+    vramMB: 3868,
+    sizeLabel: "~3.9 GB VRAM",
+    description: "Sweet spot for laptops: strong Filipino/English comprehension and accurate citations.",
+  },
+  {
+    id: "Qwen3-4B-q4f16_1-MLC",
+    label: "Qwen 3 4B",
+    tier: "balanced",
+    vramMB: 3432,
+    sizeLabel: "~3.4 GB VRAM",
+    description: "Reliable 4B reasoning model with lower VRAM footprint.",
+  },
+  {
+    id: "Phi-3.5-mini-instruct-q4f16_1-MLC",
+    label: "Phi 3.5 Mini 3.8B",
+    tier: "balanced",
+    vramMB: 3672,
+    sizeLabel: "~3.7 GB VRAM",
+    description: "Microsoft's dense academic STEM and logic specialist.",
+  },
+
+  // Powerhouse Desktop (~4.6–6.4 GB VRAM)
+  {
+    id: "Qwen3.5-9B-q4f16_1-MLC",
+    label: "Qwen 3.5 9B (Flagship)",
+    tier: "powerhouse",
+    vramMB: 6433,
+    sizeLabel: "~6.4 GB VRAM",
+    description: "Strongest in-browser open-source model. Best on 16GB+ Apple Silicon or desktop GPUs.",
+  },
+  {
+    id: "Qwen3-8B-q4f16_1-MLC",
+    label: "Qwen 3 8B",
+    tier: "powerhouse",
+    vramMB: 5696,
+    sizeLabel: "~5.7 GB VRAM",
+    description: "Deep conceptual reasoning and crisp academic summaries offline.",
+  },
+  {
+    id: "Llama-3.1-8B-Instruct-q4f16_1-MLC",
+    label: "Llama 3.1 8B",
+    tier: "powerhouse",
+    vramMB: 5001,
+    sizeLabel: "~5.0 GB VRAM",
+    description: "Meta's flagship 8B open-weight model for clear study notes and rubrics.",
+  },
+  {
+    id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",
+    label: "DeepSeek-R1 Qwen 7B",
+    tier: "powerhouse",
+    vramMB: 5107,
+    sizeLabel: "~5.1 GB VRAM",
+    description: "Distilled reasoning model tailored for math, science, and multi-step proofs.",
+  },
+  {
+    id: "gemma-2-9b-it-q4f16_1-MLC",
+    label: "Gemma 2 9B",
+    tier: "powerhouse",
+    vramMB: 6422,
+    sizeLabel: "~6.4 GB VRAM",
+    description: "Google's 9B open-weight model with clear, readable prose.",
+  },
+  {
+    id: "Qwen2.5-7B-Instruct-q4f16_1-MLC",
+    label: "Qwen 2.5 7B",
+    tier: "powerhouse",
+    vramMB: 5107,
+    sizeLabel: "~5.1 GB VRAM",
+    description: "Battle-tested 7B instruct model with reliable JSON formatting.",
+  },
+  {
+    id: "Mistral-7B-Instruct-v0.3-q4f16_1-MLC",
+    label: "Mistral 7B v0.3",
+    tier: "powerhouse",
+    vramMB: 4573,
+    sizeLabel: "~4.6 GB VRAM",
+    description: "Fast 7B workhorse with lower VRAM demand than 8B–9B models.",
   },
 ];
 
-export const DEFAULT_WEBGPU_MODEL = CURATED_WEBGPU_MODELS[0].id;
+export const DEFAULT_WEBGPU_MODEL = "Qwen3.5-4B-q4f16_1-MLC";
+export const DEFAULT_MOBILE_WEBGPU_MODEL = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 export const DEFAULT_OLLAMA_URL = "http://localhost:11434";
 
 export interface LocalAiConfig {
@@ -68,9 +164,128 @@ export interface LocalLoadProgress {
   text: string;
 }
 
+export interface DeviceWebGpuProfile {
+  supported: boolean;
+  isMobile: boolean;
+  deviceMemoryGB: number | null;
+  recommendedTier: WebGpuTier;
+}
+
 export function checkWebGpuSupport(): boolean {
   if (typeof navigator === "undefined") return false;
   return "gpu" in navigator && Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
+}
+
+export function detectDeviceWebGpuProfile(): DeviceWebGpuProfile {
+  const supported = checkWebGpuSupport();
+  if (typeof navigator === "undefined" || typeof window === "undefined") {
+    return {
+      supported,
+      isMobile: false,
+      deviceMemoryGB: null,
+      recommendedTier: "balanced",
+    };
+  }
+
+  const ua = navigator.userAgent || "";
+  const isMobile =
+    /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || window.innerWidth < 768;
+  const memRaw = (navigator as Navigator & { deviceMemory?: number })
+    .deviceMemory;
+  const deviceMemoryGB =
+    typeof memRaw === "number" && Number.isFinite(memRaw) ? memRaw : null;
+
+  let recommendedTier: WebGpuTier = "balanced";
+  if (isMobile || (deviceMemoryGB !== null && deviceMemoryGB <= 4)) {
+    recommendedTier = "compact";
+  } else if (deviceMemoryGB !== null && deviceMemoryGB >= 16) {
+    recommendedTier = "powerhouse";
+  }
+
+  return {
+    supported,
+    isMobile,
+    deviceMemoryGB,
+    recommendedTier,
+  };
+}
+
+export function isHighMemoryRiskForDevice(
+  modelId: string,
+  profile: DeviceWebGpuProfile
+): boolean {
+  const curated = CURATED_WEBGPU_MODELS.find((m) => m.id === modelId);
+  const vram = curated?.vramMB ?? (/(7b|8b|9b|12b|14b)/i.test(modelId) ? 5000 : 2000);
+  if (profile.isMobile && vram >= 3200) return true;
+  if (profile.deviceMemoryGB !== null && profile.deviceMemoryGB <= 4 && vram >= 3200) {
+    return true;
+  }
+  return false;
+}
+
+export interface WebLlmCatalogEntry {
+  id: string;
+  vramMB: number;
+}
+
+let cachedCatalog: WebLlmCatalogEntry[] | null = null;
+
+/**
+ * Lazy-loads the full installed @mlc-ai/web-llm prebuilt model catalog so power users
+ * can search and run any compatible MLC open-source model.
+ */
+export async function loadAllPrebuiltWebGpuModels(): Promise<WebLlmCatalogEntry[]> {
+  if (cachedCatalog) return cachedCatalog;
+  const webllm = await import("@mlc-ai/web-llm");
+  const list = (webllm.prebuiltAppConfig?.model_list ?? [])
+    .filter((m) => Boolean(m.model_id))
+    .map((m) => ({
+      id: m.model_id,
+      vramMB: Math.round(m.vram_required_MB ?? 0),
+    }));
+  cachedCatalog = list;
+  return list;
+}
+
+/**
+ * Fits large multi-chapter PDFs cleanly inside local 4B-9B context windows while
+ * preserving evenly sampled numbered [s#] chunks so citations stay grounded.
+ */
+export function fitChunksToLocalContext(
+  chunks: SourceChunk[],
+  maxTotalChars: number = 10500
+): SourceChunk[] {
+  const totalChars = chunks.reduce((sum, c) => sum + c.text.length, 0);
+  if (totalChars <= maxTotalChars) return chunks;
+
+  // Evenly sample up to 14 representative chunks and cap each chunk cleanly
+  const maxChunks = Math.min(chunks.length, 14);
+  const selected: SourceChunk[] = [];
+  if (chunks.length <= maxChunks) {
+    selected.push(...chunks);
+  } else {
+    for (let i = 0; i < maxChunks; i++) {
+      const idx = Math.min(
+        chunks.length - 1,
+        Math.round((i / (maxChunks - 1)) * (chunks.length - 1))
+      );
+      if (!selected.some((c) => c.id === chunks[idx].id)) {
+        selected.push(chunks[idx]);
+      }
+    }
+  }
+
+  const perChunkCap = Math.max(
+    420,
+    Math.floor(maxTotalChars / Math.max(1, selected.length))
+  );
+  return selected.map((c) => ({
+    ...c,
+    text:
+      c.text.length <= perChunkCap
+        ? c.text
+        : `${c.text.slice(0, perChunkCap).replace(/\s+\S*$/, "")}...`,
+  }));
 }
 
 // Reuse loaded WebLLM engine instance across generation steps
@@ -100,7 +315,7 @@ async function getOrLoadWebGpuEngine(
     initProgressCallback: (report) => {
       onProgress?.({
         progress: typeof report.progress === "number" ? report.progress : 0,
-        text: report.text || "Loading local model...",
+        text: report.text || "Loading local open-source model...",
       });
     },
   });
@@ -118,7 +333,6 @@ export async function discoverOllamaModels(
 ): Promise<string[]> {
   const base = rawBaseUrl.trim().replace(/\/+$/, "") || DEFAULT_OLLAMA_URL;
 
-  // Try native Ollama /api/tags first
   try {
     const res = await fetch(`${base}/api/tags`, { method: "GET" });
     if (res.ok) {
@@ -158,20 +372,20 @@ async function runOllamaJson(params: {
   jsonHint: string;
 }): Promise<unknown> {
   const base = params.baseUrl.trim().replace(/\/+$/, "") || DEFAULT_OLLAMA_URL;
+  const noThinkPrefix = /qwen3/i.test(params.model) ? "/no_think\n" : "";
   const userContent = [
-    params.prompt,
+    `${noThinkPrefix}${params.prompt}`,
     "",
     "Return ONLY valid raw JSON (no markdown code fences or prose) matching this exact shape:",
     params.jsonHint,
   ].join("\n");
 
-  // OpenAI-compatible endpoint supported by both Ollama >=0.1.24 and LM Studio
   const res = await fetch(`${base}/v1/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: params.model,
-      temperature: 0.25,
+      temperature: 0.2,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: params.system },
@@ -202,16 +416,18 @@ async function runWebGpuJson(params: {
   onProgress?: (p: LocalLoadProgress) => void;
 }): Promise<unknown> {
   const engine = await getOrLoadWebGpuEngine(params.modelId, params.onProgress);
+  const noThinkPrefix = /qwen3/i.test(params.modelId) ? "/no_think\n" : "";
   const userContent = [
-    params.prompt,
+    `${noThinkPrefix}${params.prompt}`,
     "",
     "Return ONLY valid raw JSON (no markdown fences, no prose) matching this exact structure:",
     params.jsonHint,
   ].join("\n");
 
+  const isReasoningDistill = /deepseek-r1/i.test(params.modelId);
   const completion = await engine.chat.completions.create({
-    temperature: 0.25,
-    response_format: { type: "json_object" },
+    temperature: 0.2,
+    ...(isReasoningDistill ? {} : { response_format: { type: "json_object" } }),
     messages: [
       { role: "system", content: params.system },
       { role: "user", content: userContent },
@@ -490,7 +706,7 @@ export function buildExtractiveQuiz(
   return questions;
 }
 
-/* ---------- High-Level Hybrid Local Orchestrators ---------- */
+/* ---------- High-Level Hybrid Local Orchestrators (with Retry + Context Fit) ---------- */
 
 async function runLocalNeuralJson(params: {
   config: LocalAiConfig;
@@ -500,23 +716,43 @@ async function runLocalNeuralJson(params: {
   onProgress?: (p: LocalLoadProgress) => void;
 }): Promise<unknown | null> {
   if (params.config.engine === "ollama" && params.config.ollamaModel.trim()) {
-    return runOllamaJson({
-      baseUrl: params.config.ollamaUrl,
-      model: params.config.ollamaModel,
-      system: params.system,
-      prompt: params.prompt,
-      jsonHint: params.jsonHint,
-    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await runOllamaJson({
+          baseUrl: params.config.ollamaUrl,
+          model: params.config.ollamaModel,
+          system: params.system,
+          prompt:
+            attempt === 0
+              ? params.prompt
+              : `${params.prompt}\n\nPrevious output had invalid JSON. Output strictly valid JSON only.`,
+          jsonHint: params.jsonHint,
+        });
+      } catch {
+        // Retry once
+      }
+    }
+    return null;
   }
 
   if (params.config.engine === "webgpu" && checkWebGpuSupport()) {
-    return runWebGpuJson({
-      modelId: params.config.webGpuModel || DEFAULT_WEBGPU_MODEL,
-      system: params.system,
-      prompt: params.prompt,
-      jsonHint: params.jsonHint,
-      onProgress: params.onProgress,
-    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await runWebGpuJson({
+          modelId: params.config.webGpuModel || DEFAULT_WEBGPU_MODEL,
+          system: params.system,
+          prompt:
+            attempt === 0
+              ? params.prompt
+              : `${params.prompt}\n\nPrevious output had invalid JSON. Output strictly valid JSON only.`,
+          jsonHint: params.jsonHint,
+          onProgress: params.onProgress,
+        });
+      } catch {
+        // Retry once
+      }
+    }
+    return null;
   }
 
   return null;
@@ -534,7 +770,8 @@ export async function generateLocalSummary(
 
   if (config.engine !== "extractive") {
     try {
-      const { system, prompt } = buildSummaryPrompt(chunks, language, title);
+      const fitted = fitChunksToLocalContext(chunks);
+      const { system, prompt } = buildSummaryPrompt(fitted, language, title);
       const raw = await runLocalNeuralJson({
         config,
         system,
@@ -566,7 +803,7 @@ export async function generateLocalSummary(
         };
       }
     } catch {
-      // Fall back cleanly to extractive if small local model yields invalid schema
+      // Fall back cleanly to extractive if local model yields invalid schema
     }
   }
 
@@ -585,7 +822,8 @@ export async function generateLocalFlashcards(
 
   if (config.engine !== "extractive") {
     try {
-      const { system, prompt } = buildFlashcardsPrompt(chunks, language, title);
+      const fitted = fitChunksToLocalContext(chunks);
+      const { system, prompt } = buildFlashcardsPrompt(fitted, language, title);
       const raw = await runLocalNeuralJson({
         config,
         system,
@@ -623,7 +861,8 @@ export async function generateLocalQuiz(
 
   if (config.engine !== "extractive") {
     try {
-      const { system, prompt } = buildQuizPrompt(chunks, language, title);
+      const fitted = fitChunksToLocalContext(chunks);
+      const { system, prompt } = buildQuizPrompt(fitted, language, title);
       const raw = await runLocalNeuralJson({
         config,
         system,

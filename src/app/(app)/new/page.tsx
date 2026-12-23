@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -80,6 +80,7 @@ export default function NewLessonPage() {
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
+  const stepperAnchorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -106,8 +107,9 @@ export default function NewLessonPage() {
 
   const isRunning = stage !== "idle";
   const isLocalMode = activeProvider === "local";
+  const isUnlimitedByok = isLocalMode || activeProvider === "opensource";
   const quotaDepleted =
-    !isLocalMode && quota !== null && quota.remaining === 0;
+    !isUnlimitedByok && quota !== null && quota.remaining === 0;
   const wordCount = mode === "paste" ? countWords(pastedText) : 0;
 
   const canSubmit =
@@ -128,6 +130,12 @@ export default function NewLessonPage() {
     setParsedChunkCount(undefined);
     setStatusNote(null);
     setStage("parsing");
+    window.requestAnimationFrame(() => {
+      stepperAnchorRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
 
     try {
       let ingestRes: Response;
@@ -381,22 +389,24 @@ export default function NewLessonPage() {
             </div>
 
             {connected && (
-              <div className="flex items-center gap-2.5 rounded-full border border-border bg-bg/90 py-1.5 pl-3.5 pr-1.5 shadow-sm">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                <div className="min-w-0 pr-1">
-                  <span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                    {activeProviderLabel}
-                  </span>
-                  <span className="block max-w-[170px] truncate font-mono text-xs font-semibold text-ink">
-                    {activeModelLabel}
-                  </span>
+              <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-2.5 rounded-full border border-border bg-bg/90 py-1.5 pl-3.5 pr-1.5 shadow-sm">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
+                  <div className="min-w-0 pr-1">
+                    <span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                      {activeProviderLabel}
+                    </span>
+                    <span className="block max-w-[165px] sm:max-w-[180px] truncate font-mono text-xs font-semibold text-ink">
+                      {activeModelLabel}
+                    </span>
+                  </div>
                 </div>
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   onClick={openConnectDialog}
-                  className="h-8 rounded-full bg-white px-3 text-xs"
+                  className="h-8 shrink-0 rounded-full bg-white px-3 text-xs"
                 >
                   <SlidersHorizontal className="h-3 w-3" />
                   <span>Switch</span>
@@ -475,9 +485,12 @@ export default function NewLessonPage() {
           </MagicCard>
         </BlurFade>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
+        <div
+          ref={stepperAnchorRef}
+          className="grid grid-cols-1 gap-6 scroll-mt-20 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start"
+        >
           {/* Left Studio Form / Stepper */}
-          <BlurFade delay={0.06} className="space-y-5">
+          <BlurFade delay={0.06} className="min-w-0 space-y-5">
             {quotaDepleted && quota && (
               <div className="rounded-2xl border border-danger-border bg-danger-soft/75 p-5 space-y-3">
                 <div className="flex items-start gap-3">
@@ -521,7 +534,7 @@ export default function NewLessonPage() {
             ) : (
               <MagicCard className="relative bg-white/90 p-5 sm:p-7">
                 <form onSubmit={handleGenerate} className="space-y-6">
-                  <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <div className="space-y-1.5">
                       <label
                         htmlFor="lesson-title"
@@ -605,7 +618,9 @@ export default function NewLessonPage() {
                     <p className="text-xs text-ink-muted">
                       {isLocalMode
                         ? "Runs directly on your device with no daily cloud quota."
-                        : "Counts as 1 lesson toward your daily cloud limit."}
+                        : activeProvider === "opensource"
+                          ? "Runs via your Open Source API key with no Aralin daily limit."
+                          : "Counts as 1 lesson toward your daily cloud limit."}
                     </p>
 
                     <ShimmerButton
@@ -623,8 +638,13 @@ export default function NewLessonPage() {
             )}
           </BlurFade>
 
-          {/* Right Rail: Live Hardcover Edition Preview (links / landing directly into /new) */}
-          <BlurFade delay={0.12} className="lg:sticky lg:top-24 space-y-4">
+          {/* Right Rail: Live Hardcover Edition Preview (hidden on mobile while generating so stepper stays focused) */}
+          <BlurFade
+            delay={0.12}
+            className={`min-w-0 lg:sticky lg:top-24 space-y-4 ${
+              isRunning ? "hidden lg:block" : "block"
+            }`}
+          >
             <MagicCard className="bg-white/85 p-5">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
@@ -665,7 +685,7 @@ export default function NewLessonPage() {
                   </div>
 
                   <div className="min-h-[78px]">
-                    <p className="font-editorial text-[22px] font-bold leading-[1.06] tracking-[-0.03em] line-clamp-3">
+                    <p className="font-editorial text-[22px] font-bold leading-[1.06] tracking-[-0.03em] line-clamp-3 break-words [overflow-wrap:anywhere]">
                       {previewTitle}
                     </p>
                   </div>

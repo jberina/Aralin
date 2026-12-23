@@ -1,18 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { extractJsonBlock, gradeShortAnswerLocally, sanitizeSourceIds } from "./generate";
+import {
+  extractJsonBlock,
+  gradeShortAnswerLocally,
+  sanitizeSourceIds,
+  stripReasoningTags,
+} from "./generate";
 import {
   DEFAULT_CLAUDE_MODEL,
   DEFAULT_GEMINI_MODEL,
+  DEFAULT_OPENSOURCE_MODEL,
   extractCloudCredentialsFromHeaders,
   isCloudCredentialsValid,
   resolveClaudeApiKey,
   resolveGeminiApiKey,
+  resolveOpenSourceApiKey,
   sanitizeModelId,
+  sanitizeOpenSourceBaseUrl,
 } from "./provider";
 import {
   buildExtractiveFlashcards,
   buildExtractiveQuiz,
   buildExtractiveSummary,
+  CURATED_WEBGPU_MODELS,
+  fitChunksToLocalContext,
 } from "./local-ai";
 import type { SourceChunk } from "@/lib/db/types";
 
@@ -31,7 +41,7 @@ const SAMPLE_CHUNKS: SourceChunk[] = [
   },
 ];
 
-describe("AI grounding, multi-provider credentials, and hybrid local engine", () => {
+describe("AI grounding, multi-provider credentials, and open-source local/cloud engine", () => {
   it("strips invalid/hallucinated chunk IDs and falls back cleanly", () => {
     const valid = new Set(["s1", "s2", "s3"]);
     expect(sanitizeSourceIds(["[s2]", "s99", "s2", "s1"], valid, "s1")).toEqual([
@@ -41,8 +51,15 @@ describe("AI grounding, multi-provider credentials, and hybrid local engine", ()
     expect(sanitizeSourceIds(["s999"], valid, "s1")).toEqual(["s1"]);
   });
 
-  it("extracts raw JSON blocks cleanly from fenced or prose-wrapped output", () => {
-    expect(extractJsonBlock('```json\n{"score": 90}\n```')).toEqual({
+  it("strips <think> reasoning blocks (Qwen3/DeepSeek-R1) and extracts raw JSON cleanly", () => {
+    expect(
+      stripReasoningTags("<think>step 1\nstep 2</think>\n{\"score\": 95}")
+    ).toBe('{"score": 95}');
+    expect(
+      extractJsonBlock(
+        "<think>Let me analyze the rubric carefully...</think>\n```json\n{\"score\": 90}\n```"
+      )
+    ).toEqual({
       score: 90,
     });
     expect(extractJsonBlock('Here is the result: {"ok": true} done.')).toEqual({
@@ -82,7 +99,7 @@ describe("AI grounding, multi-provider credentials, and hybrid local engine", ()
     expect(filResult.missedPoints).toHaveLength(1);
   });
 
-  it("accepts all valid Gemini, Claude, and custom model IDs and validates credentials", () => {
+  it("accepts Gemini, Claude, and Open Source model IDs and validates credentials & URLs", () => {
     expect(sanitizeModelId("gemini-2.5-pro")).toBe("gemini-2.5-pro");
     expect(sanitizeModelId("models/gemini-3-pro-preview")).toBe(
       "gemini-3-pro-preview"
@@ -90,6 +107,12 @@ describe("AI grounding, multi-provider credentials, and hybrid local engine", ()
     expect(sanitizeModelId("claude-opus-4-20250514", DEFAULT_CLAUDE_MODEL)).toBe(
       "claude-opus-4-20250514"
     );
+    expect(
+      sanitizeModelId(
+        "meta-llama/llama-3.3-70b-instruct:free",
+        DEFAULT_OPENSOURCE_MODEL
+      )
+    ).toBe("meta-llama/llama-3.3-70b-instruct:free");
     expect(sanitizeModelId("")).toBe(DEFAULT_GEMINI_MODEL);
     expect(sanitizeModelId("bad model / with spaces")).toBe(
       DEFAULT_GEMINI_MODEL
@@ -105,37 +128,55 @@ describe("AI grounding, multi-provider credentials, and hybrid local engine", ()
     );
     expect(resolveClaudeApiKey("short")).toBeNull();
 
-    expect(
-      isCloudCredentialsValid({
-        provider: "gemini",
-        geminiOAuthToken: "ya29.a0AfH6SMC_valid_oauth_access_token_sample",
-        model: "gemini-2.5-pro",
-      })
-    ).toBe(true);
+    expect(resolveOpenSourceApiKey("gsk_valid_sample_groq_key_12345")).toBe(
+      "gsk_valid_sample_groq_key_12345"
+    );
+    expect(sanitizeOpenSourceBaseUrl("https://api.groq.com/openai/v1/")).toBe(
+      "https://api.groq.com/openai/v1"
+    );
+    expect(() =>
+      sanitizeOpenSourceBaseUrl("http://169.254.169.254/latest")
+    ).toThrow();
 
     expect(
       isCloudCredentialsValid({
-        provider: "claude",
-        claudeApiKey: "sk-ant-api03-valid-sample-key",
-        model: "claude-sonnet-4-20250514",
+        provider: "opensource",
+        openSourceApiKey: "gsk_valid_sample_groq_key_12345",
+        openSourceBaseUrl: "https://api.groq.com/openai/v1",
+        model: "llama-3.3-70b-versatile",
       })
     ).toBe(true);
 
-    const claudeHeaders = new Headers({
-      "x-ai-provider": "claude",
-      "x-claude-api-key": "sk-ant-api03-valid-sample-key",
-      "x-ai-model": "claude-3-7-sonnet-20250219",
+    const osHeaders = new Headers({
+      "x-ai-provider": "opensource",
+      "x-opensource-api-key": "gsk_valid_sample_groq_key_12345",
+      "x-opensource-base-url": "https://api.groq.com/openai/v1",
+      "x-ai-model": "qwen/qwen3-32b",
     });
-    const extractedClaude = extractCloudCredentialsFromHeaders(claudeHeaders);
-    expect(extractedClaude.requestedProvider).toBe("claude");
-    expect(extractedClaude.cloud.provider).toBe("claude");
-    expect(extractedClaude.cloud.model).toBe("claude-3-7-sonnet-20250219");
+    const extractedOs = extractCloudCredentialsFromHeaders(osHeaders);
+    expect(extractedOs.requestedProvider).toBe("opensource");
+    expect(extractedOs.cloud.provider).toBe("opensource");
+    expect(extractedOs.cloud.model).toBe("qwen/qwen3-32b");
+  });
 
-    const localHeaders = new Headers({
-      "x-ai-provider": "local",
-    });
-    const extractedLocal = extractCloudCredentialsFromHeaders(localHeaders);
-    expect(extractedLocal.requestedProvider).toBe("local");
+  it("provides 3-tier 1.5B-9B WebGPU models and fits long PDFs to local context windows", () => {
+    const tiers = new Set(CURATED_WEBGPU_MODELS.map((m) => m.tier));
+    expect(tiers.has("compact")).toBe(true);
+    expect(tiers.has("balanced")).toBe(true);
+    expect(tiers.has("powerhouse")).toBe(true);
+    expect(
+      CURATED_WEBGPU_MODELS.some((m) => m.id === "Qwen3.5-9B-q4f16_1-MLC")
+    ).toBe(true);
+
+    const longChunks: SourceChunk[] = Array.from({ length: 30 }, (_, i) => ({
+      id: `s${i + 1}`,
+      index: i,
+      text: "A".repeat(1200),
+    }));
+    const fitted = fitChunksToLocalContext(longChunks, 10000);
+    expect(fitted.length).toBeLessThanOrEqual(14);
+    expect(fitted[0].id).toBe("s1");
+    expect(fitted[fitted.length - 1].id).toBe("s30");
   });
 
   it("generates citation-grounded extractive summaries, flashcards, and quizzes offline", () => {

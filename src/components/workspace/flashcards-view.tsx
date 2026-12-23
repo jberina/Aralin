@@ -115,10 +115,10 @@ export function FlashcardsView({
         <SpringCard
           isFlipped={isFlipped}
           onFlip={() => setIsFlipped((prev) => !prev)}
-          className="h-[260px] sm:h-[280px]"
+          className="h-[290px] sm:h-[300px]"
           front={
-            <div className="flex h-full flex-col justify-between p-6 sm:p-7 paper-rule">
-              <div className="flex items-center justify-between">
+            <div className="flex h-full flex-col justify-between p-5 sm:p-7 paper-rule">
+              <div className="flex shrink-0 items-center justify-between gap-2">
                 <Badge variant="default">
                   {getCardStateLabel(activeCard.state)}
                 </Badge>
@@ -126,22 +126,24 @@ export function FlashcardsView({
                   QUESTION
                 </span>
               </div>
-              <p className="font-display text-xl sm:text-2xl leading-snug text-ink">
-                {activeCard.front}
-              </p>
-              <div className="flex items-center justify-between text-xs text-ink-muted">
+              <div className="my-auto max-h-full overflow-y-auto py-2">
+                <p className="font-editorial text-lg sm:text-2xl font-medium leading-snug text-ink break-words">
+                  {activeCard.front}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center justify-between gap-2 text-xs text-ink-muted">
                 <span>Tap to reveal answer</span>
-                <span className="font-mono">
+                <span className="font-mono shrink-0">
                   {activeCard.reps > 0 ? `${activeCard.reps} reviews` : "Unseen"}
                 </span>
               </div>
             </div>
           }
           back={
-            <div className="flex h-full flex-col justify-between bg-accent-soft/25 p-6 sm:p-7">
-              <div className="flex items-center justify-between">
+            <div className="flex h-full flex-col justify-between bg-accent-soft/25 p-5 sm:p-7">
+              <div className="flex shrink-0 items-center justify-between gap-2">
                 <Badge variant="accent">Answer</Badge>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center justify-end gap-1">
                   {activeCard.sourceIds.map((sid) => (
                     <CitationPill
                       key={sid}
@@ -152,42 +154,48 @@ export function FlashcardsView({
                   ))}
                 </div>
               </div>
-              <p className="text-[15px] sm:text-base leading-relaxed text-ink whitespace-pre-line">
-                {activeCard.back}
-              </p>
-              <div className="flex items-center justify-between text-xs text-ink-muted">
-                <span>Click citations to check the source passage</span>
-                <span>Tap to flip back</span>
+              <div className="my-auto max-h-full overflow-y-auto py-2">
+                <p className="text-[15px] sm:text-base leading-relaxed text-ink whitespace-pre-line break-words">
+                  {activeCard.back}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center justify-between gap-2 text-xs text-ink-muted">
+                <span className="truncate">Click [s#] to check source</span>
+                <span className="shrink-0">Tap to flip back</span>
               </div>
             </div>
           }
         />
 
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center justify-between gap-2 pt-1">
           <Button
             variant="outline"
             size="sm"
+            className="rounded-full bg-white"
             disabled={safeIndex === 0}
             onClick={() => handleSelectCard(safeIndex - 1)}
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Previous
+            <span className="hidden sm:inline">Previous</span>
+            <span className="sm:hidden">Prev</span>
           </Button>
           <Button
             variant="ghost"
             size="sm"
+            className="rounded-full"
             onClick={() => setIsFlipped((f) => !f)}
           >
             <RotateCw className="h-3.5 w-3.5" />
-            {isFlipped ? "Show question" : "Flip card"}
+            <span>{isFlipped ? "Question" : "Flip"}</span>
           </Button>
           <Button
             variant="outline"
             size="sm"
+            className="rounded-full bg-white"
             disabled={safeIndex === flashcards.length - 1}
             onClick={() => handleSelectCard(safeIndex + 1)}
           >
-            Next
+            <span>Next</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Button>
         </div>

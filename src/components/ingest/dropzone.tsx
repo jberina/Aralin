@@ -114,19 +114,29 @@ export function Dropzone({ file, onFileChange, disabled }: DropzoneProps) {
           <Upload className="h-5 w-5" />
         </motion.div>
 
-        <p className="mt-4 font-display text-xl font-semibold text-ink">
-          {dragging ? "Drop your study file here" : "Drop a PDF, TXT, or Markdown file"}
+        <p className="mt-4 font-editorial text-lg sm:text-xl font-semibold tracking-[-0.02em] text-ink">
+          {dragging ? (
+            "Drop your study file here"
+          ) : (
+            <>
+              <span className="sm:hidden">Tap to upload a PDF, TXT, or Markdown file</span>
+              <span className="hidden sm:inline">Drop a PDF, TXT, or Markdown file</span>
+            </>
+          )}
         </p>
-        <p className="mt-1 text-xs text-ink-secondary">
-          or click to browse · up to 5 MB (~60 PDF pages / 15,000 words)
+        <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
+          <span className="sm:hidden">Up to 5 MB (~60 PDF pages)</span>
+          <span className="hidden sm:inline">
+            or click to browse · up to 5 MB (~60 PDF pages / 15,000 words)
+          </span>
         </p>
       </motion.div>
 
       {file && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-accent-border bg-accent-soft/35 px-4 py-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex w-full min-w-0 items-center justify-between gap-2.5 overflow-hidden rounded-xl border border-accent-border bg-accent-soft/35 px-3.5 py-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <FileText className="h-5 w-5 shrink-0 text-accent" />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-ink">{file.name}</p>
               <p className="font-mono text-xs text-ink-muted tabular-nums">
                 {formatBytes(file.size)}
@@ -138,7 +148,7 @@ export function Dropzone({ file, onFileChange, disabled }: DropzoneProps) {
               type="button"
               onClick={() => onFileChange(null)}
               aria-label="Remove selected file"
-              className="rounded-lg p-1.5 text-ink-muted hover:bg-surface hover:text-ink transition-colors cursor-pointer"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface hover:text-ink transition-colors cursor-pointer touch-manipulation"
             >
               <X className="h-4 w-4" />
             </button>
