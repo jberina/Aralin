@@ -2,6 +2,7 @@ import { generateText, Output } from "ai";
 import type { z } from "zod";
 import {
   DEFAULT_OPENSOURCE_MODEL,
+  getBuiltInFreeChain,
   getStudyModel,
   isCloudCredentialsValid,
   resolveOpenSourceApiKey,
@@ -39,11 +40,13 @@ export class AiConfigurationError extends Error {
 function assertCloudConnected(creds: CloudAuthCredentials): void {
   if (!isCloudCredentialsValid(creds)) {
     throw new AiConfigurationError(
-      creds.provider === "claude"
-        ? "Sign in to your Claude account to generate lessons with Claude."
-        : creds.provider === "opensource"
-          ? "Connect an Open Source provider API key (Groq, OpenRouter, DeepSeek, or Custom) first."
-          : "Sign in to your Gemini account to generate lessons with Gemini."
+      creds.provider === "free"
+        ? "Built-in Free AI is not configured on this server yet. Connect your own Gemini, Claude, or Groq key, or use Offline mode."
+        : creds.provider === "claude"
+          ? "Sign in to your Claude account to generate lessons with Claude."
+          : creds.provider === "opensource"
+            ? "Connect an Open Source provider API key (Groq, OpenRouter, DeepSeek, or Custom) first."
+            : "Sign in to your Gemini account to generate lessons with Gemini."
     );
   }
 }
@@ -63,10 +66,6 @@ export function sanitizeSourceIds(
   return unique.length > 0 ? unique : [fallbackId];
 }
 
-/**
- * Strips <think>...</think> reasoning traces (emitted by Qwen 3/3.5 and DeepSeek-R1)
- * before extracting and parsing the JSON object payload.
- */
 export function stripReasoningTags(rawText: string): string {
   return rawText
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
@@ -87,10 +86,6 @@ export function extractJsonBlock(rawText: string): unknown {
   return JSON.parse(slice);
 }
 
-/**
- * Runs an OpenAI-compatible chat completion for Open Source cloud providers
- * (Groq, OpenRouter, DeepSeek, Together, Fireworks, Cerebras, vLLM).
- */
 async function callOpenSourceChatJson(params: {
   creds: CloudAuthCredentials;
   system: string;
@@ -145,7 +140,6 @@ async function callOpenSourceChatJson(params: {
   };
 
   let res = await sendRequest(true);
-  // Some open-weight endpoints reject response_format; retry once without it
   if (!res.ok && res.status === 400) {
     const errText = await res.clone().text().catch(() => "");
     if (/response_format|json_object/i.test(errText)) {
@@ -160,7 +154,7 @@ async function callOpenSourceChatJson(params: {
       (res.status === 401 || res.status === 403
         ? "Your Open Source API key was rejected. Check your key in Settings."
         : res.status === 429
-          ? "Rate limit reached on your Open Source provider. Wait a moment or switch models."
+          ? "Rate limit reached on the Open Source provider. Wait a moment or switch models."
           : `Open Source provider returned status ${res.status}.`);
     throw new Error(apiMsg);
   }
@@ -175,10 +169,7 @@ async function callOpenSourceChatJson(params: {
   return content;
 }
 
-/**
- * Universal structured output runner across ALL Gemini, Claude, and Open Source models.
- */
-async function generateValidatedObject<TSchema extends z.ZodTypeAny>(params: {
+async function generateWithSingleProvider<TSchema extends z.ZodTypeAny>(params: {
   creds: CloudAuthCredentials;
   schema: TSchema;
   system: string;
@@ -256,6 +247,45 @@ async function generateValidatedObject<TSchema extends z.ZodTypeAny>(params: {
 
   const parsedJson = extractJsonBlock(text);
   return params.schema.parse(parsedJson);
+}
+
+/**
+ * Universal structured output runner across Built-in Free AI (Gemini -> Groq fallback),
+ * Gemini, Claude, and Open Source cloud models.
+ */
+async function generateValidatedObject<TSchema extends z.ZodTypeAny>(params: {
+  creds: CloudAuthCredentials;
+  schema: TSchema;
+  system: string;
+  prompt: string;
+  temperature: number;
+  jsonHint: string;
+}): Promise<z.infer<TSchema>> {
+  if (params.creds.provider === "free") {
+    const chain = getBuiltInFreeChain();
+    if (chain.length === 0) {
+      throw new AiConfigurationError(
+        "Built-in Free AI is not configured on this server yet."
+      );
+    }
+
+    let lastErr: unknown;
+    for (const target of chain) {
+      try {
+        return await generateWithSingleProvider({
+          ...params,
+          creds: target,
+        });
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr instanceof Error
+      ? lastErr
+      : new Error("Built-in Free AI could not complete this request right now.");
+  }
+
+  return generateWithSingleProvider(params);
 }
 
 export async function generateLessonSummary(
@@ -417,7 +447,10 @@ export function gradeShortAnswerLocally(params: {
     for (const tok of pointTokens) {
       if (answerTokens.has(tok)) {
         hits += 1;
-      } else if (tok.length >= 5 && answerNorm.includes(tok.slice(0, tok.length - 1))) {
+      } else if (
+        tok.length >= 5 &&
+        answerNorm.includes(tok.slice(0, tok.length - 1))
+      ) {
         hits += 0.85;
       }
     }

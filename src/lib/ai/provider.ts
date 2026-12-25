@@ -1,9 +1,14 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createAnthropic } from "@ai-sdk/anthropic";
 
-export type CloudProviderKind = "gemini" | "claude" | "opensource";
-export type AiProviderKind = "gemini" | "claude" | "opensource" | "local";
-export type LocalAiEngine = "webgpu" | "ollama" | "extractive";
+export type CloudProviderKind = "free" | "gemini" | "claude" | "opensource";
+export type AiProviderKind =
+  | "free"
+  | "gemini"
+  | "claude"
+  | "opensource"
+  | "local";
+export type LocalAiEngine = "ollama" | "extractive";
 export type OpenSourcePresetId = "groq" | "openrouter" | "deepseek" | "custom";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
@@ -38,14 +43,15 @@ export interface DiscoveredModel {
   description: string;
   inputTokenLimit?: number;
   outputTokenLimit?: number;
-  provider: CloudProviderKind;
+  provider: Exclude<CloudProviderKind, "free">;
 }
 
 export const SUGGESTED_GEMINI_MODELS: DiscoveredModel[] = [
   {
     id: "gemini-2.5-flash",
     displayName: "Gemini 2.5 Flash",
-    description: "Fast, well-balanced reasoning for summaries, flashcards, and quizzes.",
+    description:
+      "Fast, well-balanced reasoning for summaries, flashcards, and quizzes.",
     provider: "gemini",
   },
   {
@@ -72,7 +78,8 @@ export const SUGGESTED_CLAUDE_MODELS: DiscoveredModel[] = [
   {
     id: "claude-sonnet-4-20250514",
     displayName: "Claude Sonnet 4",
-    description: "Balanced academic synthesis, clear citations, and strong Filipino/English fluency.",
+    description:
+      "Balanced academic synthesis, clear citations, and strong Filipino/English fluency.",
     provider: "claude",
   },
   {
@@ -103,12 +110,14 @@ export const OPENSOURCE_PRESETS: OpenSourcePreset[] = [
     defaultModel: "llama-3.3-70b-versatile",
     keyHint: "gsk_...",
     keyUrl: "https://console.groq.com/keys",
-    description: "Free tier available. Runs 70B open-source models at ultra-fast speeds, ideal for mobile.",
+    description:
+      "Free tier available. Runs 70B open-source models at ultra-fast speeds, ideal for mobile.",
     suggestedModels: [
       {
         id: "llama-3.3-70b-versatile",
         displayName: "Llama 3.3 70B Versatile",
-        description: "Flagship 70B open-weight model with crisp summaries and multilingual fluency.",
+        description:
+          "Flagship 70B open-weight model with crisp summaries and multilingual fluency.",
         provider: "opensource",
       },
       {
@@ -138,7 +147,8 @@ export const OPENSOURCE_PRESETS: OpenSourcePreset[] = [
     defaultModel: "meta-llama/llama-3.3-70b-instruct:free",
     keyHint: "sk-or-v1-...",
     keyUrl: "https://openrouter.ai/keys",
-    description: "One key unlocks free (:free) and paid open-weight models including DeepSeek, Qwen 3, Llama 3.3, and Gemma 3.",
+    description:
+      "One key unlocks free (:free) and paid open-weight models including DeepSeek, Qwen 3, Llama 3.3, and Gemma 3.",
     suggestedModels: [
       {
         id: "meta-llama/llama-3.3-70b-instruct:free",
@@ -190,7 +200,7 @@ export const OPENSOURCE_PRESETS: OpenSourcePreset[] = [
       {
         id: "deepseek-reasoner",
         displayName: "DeepSeek-R1 (Reasoner)",
-        description: "Extended chain-of-thought reasoning for dense technical readings.",
+        description: "Extended reasoning for dense technical readings.",
         provider: "opensource",
       },
     ],
@@ -202,7 +212,8 @@ export const OPENSOURCE_PRESETS: OpenSourcePreset[] = [
     defaultModel: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
     keyHint: "API key...",
     keyUrl: "https://api.together.xyz/settings/api-keys",
-    description: "Connect Together AI, Fireworks, Cerebras, Hugging Face, or any OpenAI-compatible open-source server.",
+    description:
+      "Connect Together AI, Fireworks, Cerebras, Hugging Face, or any OpenAI-compatible open-source server.",
     suggestedModels: [
       {
         id: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
@@ -234,17 +245,17 @@ export function sanitizeModelId(
   return fallback;
 }
 
-/**
- * Validates and normalizes an OpenAI-compatible base URL.
- * Allows HTTPS endpoints (and localhost/127.0.0.1 HTTP for dev) while blocking cloud metadata IPs.
- */
 export function sanitizeOpenSourceBaseUrl(raw?: string | null): string {
-  const candidate = raw?.trim().replace(/\/+$/, "") || DEFAULT_OPENSOURCE_BASE_URL;
+  const candidate =
+    raw?.trim().replace(/\/+$/, "") || DEFAULT_OPENSOURCE_BASE_URL;
   try {
     const parsed = new URL(candidate);
     const host = parsed.hostname.toLowerCase();
     const isLocal = host === "localhost" || host === "127.0.0.1";
-    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocal)) {
+    if (
+      parsed.protocol !== "https:" &&
+      !(parsed.protocol === "http:" && isLocal)
+    ) {
       throw new Error("Open Source endpoint must use HTTPS.");
     }
     if (
@@ -254,20 +265,23 @@ export function sanitizeOpenSourceBaseUrl(raw?: string | null): string {
       /^192\.168\./.test(host) ||
       /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
     ) {
-      throw new Error("Private network endpoints are not allowed on the cloud proxy. Use Local AI -> Ollama instead.");
+      throw new Error(
+        "Private network endpoints are not allowed on the cloud proxy. Use Offline / PC -> Ollama instead."
+      );
     }
     return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
   } catch (err) {
     if (err instanceof Error && err.message.includes("not allowed")) {
       throw err;
     }
-    throw new Error("Enter a valid HTTPS OpenAI-compatible API URL (e.g. https://api.groq.com/openai/v1).");
+    throw new Error(
+      "Enter a valid HTTPS OpenAI-compatible API URL (e.g. https://api.groq.com/openai/v1)."
+    );
   }
 }
 
-export function resolveGeminiApiKey(overrideApiKey?: string | null): string | null {
+export function resolveServerGeminiKey(): string | null {
   const candidates = [
-    overrideApiKey,
     process.env.GOOGLE_GENERATIVE_AI_API_KEY,
     process.env.GEMINI_API_KEY,
     process.env.GOOGLE_API_KEY,
@@ -281,7 +295,60 @@ export function resolveGeminiApiKey(overrideApiKey?: string | null): string | nu
   return null;
 }
 
-export function resolveClaudeApiKey(overrideApiKey?: string | null): string | null {
+export function resolveServerGroqKey(): string | null {
+  const key = process.env.GROQ_API_KEY?.trim();
+  return key && key.length >= 10 ? key : null;
+}
+
+/**
+ * Returns the ordered Built-in Free AI fallback chain configured on Vercel env vars:
+ * 1. Gemini 2.5 Flash (primary: 1M context for 60-page PDFs + strong Filipino/English)
+ * 2. Groq Llama 3.3 70B (automatic backup on rate limits or when only GROQ_API_KEY is set)
+ */
+export function getBuiltInFreeChain(): Array<
+  CloudAuthCredentials & { label: string }
+> {
+  const chain: Array<CloudAuthCredentials & { label: string }> = [];
+
+  const serverGemini = resolveServerGeminiKey();
+  if (serverGemini) {
+    chain.push({
+      provider: "gemini",
+      geminiApiKey: serverGemini,
+      model: DEFAULT_GEMINI_MODEL,
+      label: "Gemini 2.5 Flash",
+    });
+  }
+
+  const serverGroq = resolveServerGroqKey();
+  if (serverGroq) {
+    chain.push({
+      provider: "opensource",
+      openSourceApiKey: serverGroq,
+      openSourceBaseUrl: DEFAULT_OPENSOURCE_BASE_URL,
+      model: DEFAULT_OPENSOURCE_MODEL,
+      label: "Llama 3.3 70B (Groq)",
+    });
+  }
+
+  return chain;
+}
+
+export function hasBuiltInFreeAi(): boolean {
+  return getBuiltInFreeChain().length > 0;
+}
+
+export function resolveGeminiApiKey(
+  overrideApiKey?: string | null
+): string | null {
+  const trimmed = overrideApiKey?.trim();
+  if (trimmed && trimmed.length >= 10) return trimmed;
+  return resolveServerGeminiKey();
+}
+
+export function resolveClaudeApiKey(
+  overrideApiKey?: string | null
+): string | null {
   const candidates = [overrideApiKey, process.env.ANTHROPIC_API_KEY];
   for (const candidate of candidates) {
     const trimmed = candidate?.trim();
@@ -292,7 +359,9 @@ export function resolveClaudeApiKey(overrideApiKey?: string | null): string | nu
   return null;
 }
 
-export function resolveOpenSourceApiKey(overrideApiKey?: string | null): string | null {
+export function resolveOpenSourceApiKey(
+  overrideApiKey?: string | null
+): string | null {
   const candidates = [
     overrideApiKey,
     process.env.GROQ_API_KEY,
@@ -310,10 +379,13 @@ export function resolveOpenSourceApiKey(overrideApiKey?: string | null): string 
 export function isCloudCredentialsValid(creds?: CloudAuthCredentials): boolean {
   if (!creds) {
     return (
-      resolveGeminiApiKey() !== null ||
+      hasBuiltInFreeAi() ||
       resolveClaudeApiKey() !== null ||
       resolveOpenSourceApiKey() !== null
     );
+  }
+  if (creds.provider === "free") {
+    return hasBuiltInFreeAi();
   }
   if (creds.provider === "claude") {
     return resolveClaudeApiKey(creds.claudeApiKey) !== null;
@@ -326,10 +398,9 @@ export function isCloudCredentialsValid(creds?: CloudAuthCredentials): boolean {
   return resolveGeminiApiKey(creds.geminiApiKey) !== null;
 }
 
-export function extractCloudCredentialsFromHeaders(
-  headers: Headers
-): {
+export function extractCloudCredentialsFromHeaders(headers: Headers): {
   requestedProvider: AiProviderKind;
+  isByok: boolean;
   cloud: CloudAuthCredentials;
 } {
   const rawProvider = headers.get("x-ai-provider")?.trim().toLowerCase();
@@ -337,7 +408,8 @@ export function extractCloudCredentialsFromHeaders(
   const geminiApiKey = headers.get("x-gemini-api-key")?.trim() || null;
   const geminiOAuthToken = headers.get("x-gemini-oauth-token")?.trim() || null;
   const openSourceApiKey = headers.get("x-opensource-api-key")?.trim() || null;
-  const openSourceBaseUrl = headers.get("x-opensource-base-url")?.trim() || null;
+  const openSourceBaseUrl =
+    headers.get("x-opensource-base-url")?.trim() || null;
   const model =
     headers.get("x-ai-model")?.trim() ||
     headers.get("x-gemini-model")?.trim() ||
@@ -346,16 +418,30 @@ export function extractCloudCredentialsFromHeaders(
   if (rawProvider === "local") {
     return {
       requestedProvider: "local",
-      cloud: { provider: "gemini", model },
+      isByok: false,
+      cloud: { provider: "free", model },
+    };
+  }
+
+  if (rawProvider === "free") {
+    return {
+      requestedProvider: "free",
+      isByok: false,
+      cloud: { provider: "free" },
     };
   }
 
   if (
     rawProvider === "opensource" ||
-    (!rawProvider && Boolean(openSourceApiKey) && !geminiApiKey && !geminiOAuthToken && !claudeApiKey)
+    (!rawProvider &&
+      Boolean(openSourceApiKey) &&
+      !geminiApiKey &&
+      !geminiOAuthToken &&
+      !claudeApiKey)
   ) {
     return {
       requestedProvider: "opensource",
+      isByok: Boolean(openSourceApiKey && openSourceApiKey.length >= 10),
       cloud: {
         provider: "opensource",
         openSourceApiKey,
@@ -365,21 +451,46 @@ export function extractCloudCredentialsFromHeaders(
     };
   }
 
-  const cloudProvider: CloudProviderKind =
+  if (
     rawProvider === "claude" ||
-    (!rawProvider && Boolean(claudeApiKey) && !geminiApiKey && !geminiOAuthToken)
-      ? "claude"
-      : "gemini";
+    (!rawProvider &&
+      Boolean(claudeApiKey) &&
+      !geminiApiKey &&
+      !geminiOAuthToken)
+  ) {
+    return {
+      requestedProvider: "claude",
+      isByok: Boolean(claudeApiKey && claudeApiKey.length >= 15),
+      cloud: {
+        provider: "claude",
+        claudeApiKey,
+        model,
+      },
+    };
+  }
 
+  const hasUserGemini =
+    Boolean(geminiApiKey && geminiApiKey.length >= 10) ||
+    Boolean(geminiOAuthToken && geminiOAuthToken.length >= 20);
+
+  if (rawProvider === "gemini" || hasUserGemini) {
+    return {
+      requestedProvider: "gemini",
+      isByok: hasUserGemini,
+      cloud: {
+        provider: "gemini",
+        geminiApiKey,
+        geminiOAuthToken,
+        model,
+      },
+    };
+  }
+
+  // No explicit provider or user key -> use Built-in Free AI when available
   return {
-    requestedProvider: cloudProvider,
-    cloud: {
-      provider: cloudProvider,
-      geminiApiKey,
-      geminiOAuthToken,
-      claudeApiKey,
-      model,
-    },
+    requestedProvider: "free",
+    isByok: false,
+    cloud: { provider: "free" },
   };
 }
 
@@ -411,10 +522,6 @@ export function getStudyModel(creds: CloudAuthCredentials) {
   return provider(modelId);
 }
 
-/**
- * Queries Google's official Generative Language API for all models accessible
- * by the user's Gemini account.
- */
 export async function fetchAvailableGeminiModels(creds: {
   apiKey?: string | null;
   oauthToken?: string | null;
@@ -422,7 +529,9 @@ export async function fetchAvailableGeminiModels(creds: {
   const oauth = creds.oauthToken?.trim() ?? "";
   const apiKey = resolveGeminiApiKey(creds.apiKey);
   if (oauth.length < 20 && !apiKey) {
-    throw new Error("Connect your Gemini account first to load available models.");
+    throw new Error(
+      "Connect your Gemini account first to load available models."
+    );
   }
 
   const allModels: DiscoveredModel[] = [];
@@ -521,16 +630,14 @@ export async function fetchAvailableGeminiModels(creds: {
   return allModels;
 }
 
-/**
- * Queries Anthropic's official Models API to verify the user's Claude account key
- * and return every Claude model accessible on their account.
- */
 export async function fetchAvailableClaudeModels(
   rawApiKey?: string | null
 ): Promise<DiscoveredModel[]> {
   const apiKey = resolveClaudeApiKey(rawApiKey);
   if (!apiKey) {
-    throw new Error("Enter your Anthropic Claude API key to verify your account.");
+    throw new Error(
+      "Enter your Anthropic Claude API key to verify your account."
+    );
   }
 
   const res = await fetch("https://api.anthropic.com/v1/models?limit=100", {
@@ -586,10 +693,6 @@ export async function fetchAvailableClaudeModels(
   return models.length > 0 ? models : SUGGESTED_CLAUDE_MODELS;
 }
 
-/**
- * Verifies an OpenAI-compatible open-source provider key (Groq, OpenRouter, DeepSeek,
- * Together, Fireworks, Cerebras, etc.) and returns all chat-capable models.
- */
 export async function fetchAvailableOpenSourceModels(params: {
   baseUrl?: string | null;
   apiKey?: string | null;
@@ -597,7 +700,9 @@ export async function fetchAvailableOpenSourceModels(params: {
   const baseUrl = sanitizeOpenSourceBaseUrl(params.baseUrl);
   const apiKey = resolveOpenSourceApiKey(params.apiKey);
   if (!apiKey) {
-    throw new Error("Enter your API key to verify and load open-source models.");
+    throw new Error(
+      "Enter your API key to verify and load open-source models."
+    );
   }
 
   const headers: Record<string, string> = {
@@ -640,7 +745,11 @@ export async function fetchAvailableOpenSourceModels(params: {
   for (const m of rawList) {
     const id = m.id?.trim();
     if (!id) continue;
-    if (/(whisper|tts|audio|guard|embed|moderation|image|flux|sdxl|dall-e|rerank)/i.test(id)) {
+    if (
+      /(whisper|tts|audio|guard|embed|moderation|image|flux|sdxl|dall-e|rerank)/i.test(
+        id
+      )
+    ) {
       continue;
     }
     filtered.push({
@@ -653,7 +762,11 @@ export async function fetchAvailableOpenSourceModels(params: {
   }
 
   const rankOpen = (id: string): number => {
-    if (/:free$/i.test(id) && /(llama-3\.3|deepseek-r1|qwen3|gemma-3)/i.test(id)) return 0;
+    if (
+      /:free$/i.test(id) &&
+      /(llama-3\.3|deepseek-r1|qwen3|gemma-3)/i.test(id)
+    )
+      return 0;
     if (/llama-3\.3-70b/i.test(id)) return 1;
     if (/qwen3|qwen-3|qwen2\.5-72b/i.test(id)) return 2;
     if (/deepseek-r1|deepseek-chat|deepseek-v3/i.test(id)) return 3;
@@ -673,5 +786,7 @@ export async function fetchAvailableOpenSourceModels(params: {
   const matchedPreset = OPENSOURCE_PRESETS.find((p) =>
     baseUrl.startsWith(p.baseUrl)
   );
-  return matchedPreset ? matchedPreset.suggestedModels : SUGGESTED_OPENSOURCE_MODELS;
+  return matchedPreset
+    ? matchedPreset.suggestedModels
+    : SUGGESTED_OPENSOURCE_MODELS;
 }

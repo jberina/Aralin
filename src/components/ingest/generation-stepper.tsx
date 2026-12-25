@@ -7,13 +7,17 @@ import { Check, Loader2 } from "lucide-react";
 export type PipelineStage =
   | "idle"
   | "parsing"
-  | "summary"
-  | "flashcards"
-  | "quiz"
+  | "generating"
   | "saving";
 
+export interface ParallelCompletion {
+  summary: boolean;
+  flashcards: boolean;
+  quiz: boolean;
+}
+
 const STEPS: Array<{
-  id: Exclude<PipelineStage, "idle" | "saving">;
+  id: "parsing" | "summary" | "flashcards" | "quiz";
   label: string;
   detail: string;
 }> = [
@@ -39,28 +43,29 @@ const STEPS: Array<{
   },
 ];
 
-const ORDER: PipelineStage[] = [
-  "idle",
-  "parsing",
-  "summary",
-  "flashcards",
-  "quiz",
-  "saving",
-];
-
 interface GenerationStepperProps {
   stage: PipelineStage;
+  completed?: ParallelCompletion;
   chunkCount?: number;
   statusNote?: string | null;
 }
 
 export function GenerationStepper({
   stage,
+  completed = { summary: false, flashcards: false, quiz: false },
   chunkCount,
   statusNote,
 }: GenerationStepperProps) {
-  const currentIdx = ORDER.indexOf(stage);
-  const activeStepNumber = Math.min(4, Math.max(1, currentIdx));
+  const doneCount =
+    (stage === "generating" || stage === "saving" ? 1 : 0) +
+    (completed.summary ? 1 : 0) +
+    (completed.flashcards ? 1 : 0) +
+    (completed.quiz ? 1 : 0);
+
+  const progressPct =
+    stage === "saving"
+      ? 96
+      : Math.min(92, Math.max(14, Math.round((doneCount / 4) * 100)));
 
   return (
     <div className="relative w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-white/95 p-4 sm:p-7 card-shadow space-y-5">
@@ -68,7 +73,11 @@ export function GenerationStepper({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-accent-ink">
-              Step {activeStepNumber} of 4
+              {stage === "parsing"
+                ? "Parsing notes"
+                : stage === "saving"
+                  ? "Saving lesson"
+                  : `Parallel build · ${doneCount}/4`}
             </span>
             {chunkCount ? (
               <span className="font-mono text-[11px] text-ink-muted tabular-nums">
@@ -82,9 +91,11 @@ export function GenerationStepper({
           <p className="text-xs leading-relaxed text-ink-secondary break-words">
             {statusNote
               ? statusNote
-              : chunkCount
-                ? `Working across ${chunkCount} numbered source sections. Keep this tab open.`
-                : "Reading your notes and checking citations..."}
+              : stage === "generating"
+                ? "Generating summary, flashcards, and quiz at the same time for faster results."
+                : chunkCount
+                  ? `Working across ${chunkCount} numbered source sections.`
+                  : "Reading your notes and checking citations..."}
           </p>
         </div>
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
@@ -95,20 +106,23 @@ export function GenerationStepper({
       <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
         <motion.div
           className="h-full rounded-full bg-accent"
-          initial={{ width: "10%" }}
-          animate={{
-            width: `${Math.min(98, Math.max(12, (currentIdx / 5) * 100))}%`,
-          }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ width: "12%" }}
+          animate={{ width: `${progressPct}%` }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
         />
         <div className="animate-shimmer pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
       </div>
 
       <ol className="space-y-2.5 sm:space-y-3">
         {STEPS.map((step) => {
-          const stepIdx = ORDER.indexOf(step.id);
-          const isDone = currentIdx > stepIdx;
-          const isActive = currentIdx === stepIdx;
+          const isDone =
+            step.id === "parsing"
+              ? stage === "generating" || stage === "saving"
+              : Boolean(completed[step.id]) || stage === "saving";
+          const isActive =
+            step.id === "parsing"
+              ? stage === "parsing"
+              : stage === "generating" && !isDone;
 
           return (
             <motion.li

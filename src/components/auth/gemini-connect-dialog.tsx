@@ -3,9 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
-  AlertTriangle,
   Check,
-  Cpu,
   ExternalLink,
   Eye,
   EyeOff,
@@ -24,18 +22,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import {
-  CURATED_WEBGPU_MODELS,
-  isHighMemoryRiskForDevice,
-  loadAllPrebuiltWebGpuModels,
-  type WebGpuTier,
-  type WebLlmCatalogEntry,
-} from "@/lib/ai/local-ai";
-import {
   OPENSOURCE_PRESETS,
   type AiProviderKind,
   type OpenSourcePresetId,
 } from "@/lib/ai/provider";
 import { useAiAccount } from "./gemini-account-provider";
+
+type DialogTab = Exclude<AiProviderKind, "free">;
 
 function formatContextWindow(tokens?: number): string | null {
   if (!tokens) return null;
@@ -48,31 +41,13 @@ function formatContextWindow(tokens?: number): string | null {
   return `${tokens} ctx`;
 }
 
-const TIER_META: Record<
-  WebGpuTier,
-  { title: string; subtitle: string; badge: string }
-> = {
-  compact: {
-    title: "Compact (1.5B–3B)",
-    subtitle: "Fastest & safest on phones and 4–8 GB laptops",
-    badge: "~1.6–2.3 GB",
-  },
-  balanced: {
-    title: "Balanced (4B)",
-    subtitle: "Best quality-to-speed ratio for most laptops",
-    badge: "~3.4–3.9 GB",
-  },
-  powerhouse: {
-    title: "Powerhouse (7B–9B)",
-    subtitle: "Flagship local reasoning for 16 GB+ Apple Silicon & desktop GPUs",
-    badge: "~4.6–6.4 GB",
-  },
-};
-
 export function GeminiConnectDialog() {
   const { toast } = useToast();
   const {
     activeProvider,
+    freeAiAvailable,
+    freePrimaryModel,
+    freeFallbackAvailable,
     geminiConnected,
     geminiAuthMode,
     geminiAccountLabel,
@@ -89,14 +64,13 @@ export function GeminiConnectDialog() {
     openSourceModel,
     openSourceModels,
     localConfig,
-    webGpuSupported,
-    deviceProfile,
     ollamaModels,
     loadingModels,
     googleOAuthAvailable,
     dialogOpen,
     closeConnectDialog,
     selectActiveProvider,
+    activateFreeAi,
     setGeminiModel,
     setClaudeModel,
     setOpenSourceModel,
@@ -116,7 +90,7 @@ export function GeminiConnectDialog() {
     activateLocalAi,
   } = useAiAccount();
 
-  const [tab, setTab] = useState<AiProviderKind>("gemini");
+  const [tab, setTab] = useState<DialogTab>("gemini");
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
   const [claudeKeyInput, setClaudeKeyInput] = useState("");
   const [osKeyInput, setOsKeyInput] = useState("");
@@ -128,32 +102,18 @@ export function GeminiConnectDialog() {
   const [customModel, setCustomModel] = useState("");
   const [ollamaUrlInput, setOllamaUrlInput] = useState(localConfig.ollamaUrl);
 
-  // Local WebGPU tier filter & full searchable MLC catalog
-  const [webGpuTier, setWebGpuTier] = useState<WebGpuTier>("balanced");
-  const [showAllMlc, setShowAllMlc] = useState(false);
-  const [mlcCatalog, setMlcCatalog] = useState<WebLlmCatalogEntry[]>([]);
-  const [mlcSearch, setMlcSearch] = useState("");
-  const [loadingMlc, setLoadingMlc] = useState(false);
-
   useEffect(() => {
     if (dialogOpen) {
       setError(null);
       setModelSearch("");
       setCustomModel("");
-      setMlcSearch("");
-      setShowAllMlc(false);
       setOllamaUrlInput(localConfig.ollamaUrl);
       setOsUrlInput(openSourceBaseUrl);
-      setWebGpuTier(deviceProfile.recommendedTier);
-      if (activeProvider) setTab(activeProvider);
+      if (activeProvider && activeProvider !== "free") {
+        setTab(activeProvider);
+      }
     }
-  }, [
-    dialogOpen,
-    activeProvider,
-    localConfig.ollamaUrl,
-    openSourceBaseUrl,
-    deviceProfile.recommendedTier,
-  ]);
+  }, [dialogOpen, activeProvider, localConfig.ollamaUrl, openSourceBaseUrl]);
 
   const activePresetObj = useMemo(
     () =>
@@ -192,36 +152,6 @@ export function GeminiConnectDialog() {
     );
   }, [openSourceModels, modelSearch]);
 
-  const tieredWebGpuModels = useMemo(
-    () => CURATED_WEBGPU_MODELS.filter((m) => m.tier === webGpuTier),
-    [webGpuTier]
-  );
-
-  const filteredMlcCatalog = useMemo(() => {
-    const q = mlcSearch.trim().toLowerCase();
-    const list = q
-      ? mlcCatalog.filter((m) => m.id.toLowerCase().includes(q))
-      : mlcCatalog;
-    return list.slice(0, 30);
-  }, [mlcCatalog, mlcSearch]);
-
-  const selectedModelHighRisk = isHighMemoryRiskForDevice(
-    localConfig.webGpuModel,
-    deviceProfile
-  );
-
-  const handleOpenAllMlc = async () => {
-    setShowAllMlc((prev) => !prev);
-    if (mlcCatalog.length > 0) return;
-    setLoadingMlc(true);
-    try {
-      const list = await loadAllPrebuiltWebGpuModels();
-      setMlcCatalog(list);
-    } finally {
-      setLoadingMlc(false);
-    }
-  };
-
   const handleGeminiSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -231,7 +161,7 @@ export function GeminiConnectDialog() {
       setGeminiKeyInput("");
       toast({
         title: "Gemini connected",
-        description: `Loaded ${list.length} available models from your account.`,
+        description: `Loaded ${list.length} models (unlimited BYOK).`,
         tone: "success",
       });
     } catch (err) {
@@ -252,7 +182,7 @@ export function GeminiConnectDialog() {
       setClaudeKeyInput("");
       toast({
         title: "Claude connected",
-        description: `Loaded ${list.length} available Claude models from your account.`,
+        description: `Loaded ${list.length} Claude models (unlimited BYOK).`,
         tone: "success",
       });
     } catch (err) {
@@ -277,7 +207,7 @@ export function GeminiConnectDialog() {
       setOsKeyInput("");
       toast({
         title: `${activePresetObj.label} connected`,
-        description: `Loaded ${list.length} open-source models (BYOK, no Aralin daily limit).`,
+        description: `Loaded ${list.length} open-source models (unlimited BYOK).`,
         tone: "success",
       });
     } catch (err) {
@@ -298,7 +228,7 @@ export function GeminiConnectDialog() {
       const list = await connectGeminiGoogleOAuth();
       toast({
         title: "Signed in with Google Gemini",
-        description: `Loaded ${list.length} available Gemini models.`,
+        description: `Loaded ${list.length} Gemini models.`,
         tone: "success",
       });
     } catch (err) {
@@ -336,13 +266,59 @@ export function GeminiConnectDialog() {
     >
       <DialogContent
         title="AI account and models"
-        description="Use Gemini, Claude, powerful Open Source cloud models (70B+), or on-device Local AI."
+        description="Use Built-in Free Cloud AI, connect your own key for unlimited lessons, or run Offline / PC mode."
         className="w-[min(94vw,600px)] max-h-[88dvh] overflow-y-auto p-5 sm:p-6"
       >
         <div className="space-y-5">
-          {/* 4-Provider Tab Switcher */}
-          <SegmentedControl<AiProviderKind>
-            ariaLabel="AI provider"
+          {/* Built-in Free Cloud AI Quick Banner */}
+          <div
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 ${
+              activeProvider === "free"
+                ? "border-success-border bg-success-soft/55"
+                : "border-border bg-bg/75"
+            }`}
+          >
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-semibold text-ink">
+                  Built-in Free Cloud AI
+                </span>
+                <Badge
+                  variant={freeAiAvailable ? "success" : "outline"}
+                  className="text-[10px]"
+                >
+                  {freeAiAvailable ? "Ready · 4/day" : "Server key needed"}
+                </Badge>
+              </div>
+              <p className="text-[11px] leading-relaxed text-ink-secondary">
+                {freeAiAvailable
+                  ? `Runs ${freePrimaryModel || "Gemini 2.5 Flash"}${freeFallbackAvailable ? " with automatic Groq Llama 3.3 70B backup" : ""}. Fast ~3–5s lessons with zero setup.`
+                  : "Add GEMINI_API_KEY or GROQ_API_KEY in Vercel to enable zero-setup free cloud lessons for all visitors."}
+              </p>
+            </div>
+            {freeAiAvailable && activeProvider !== "free" && (
+              <Button
+                type="button"
+                size="sm"
+                className="rounded-full shrink-0"
+                onClick={() => {
+                  activateFreeAi();
+                  closeConnectDialog();
+                  toast({
+                    title: "Switched to Built-in Free AI",
+                    description: `Using ${freePrimaryModel || "Free Cloud AI"}.`,
+                    tone: "success",
+                  });
+                }}
+              >
+                Use Free AI
+              </Button>
+            )}
+          </div>
+
+          {/* 4-Provider BYOK & Offline Tab Switcher */}
+          <SegmentedControl<DialogTab>
+            ariaLabel="Connect own AI provider or offline mode"
             layoutId="ai-hub-provider-tab"
             size="sm"
             value={tab}
@@ -357,7 +333,7 @@ export function GeminiConnectDialog() {
               { value: "gemini", label: "Gemini" },
               { value: "claude", label: "Claude" },
               { value: "opensource", label: "Open Source" },
-              { value: "local", label: "Local AI" },
+              { value: "local", label: "Offline / PC" },
             ]}
           />
 
@@ -391,12 +367,12 @@ export function GeminiConnectDialog() {
 
                 <div className="rounded-xl border border-border bg-surface-subtle/65 p-4 space-y-2 text-xs leading-relaxed text-ink-secondary">
                   <p className="font-semibold text-ink">
-                    Connect with Google AI Studio
+                    Unlimited lessons with Google AI Studio
                   </p>
                   <p>
-                    Create or copy a free Gemini API key while signed into your
-                    Google account, then paste it below to unlock every Gemini
-                    and Gemma model your account supports.
+                    Paste your free Google AI Studio API key below to unlock
+                    unlimited lessons and every Gemini &amp; Gemma model on your
+                    account.
                   </p>
                   <a
                     href="https://aistudio.google.com/apikey"
@@ -461,7 +437,7 @@ export function GeminiConnectDialog() {
                       {geminiAuthMode === "oauth"
                         ? "Google OAuth"
                         : "AI Studio key"}{" "}
-                      · {geminiModels.length} models
+                      · {geminiModels.length} models · Unlimited BYOK
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -597,9 +573,8 @@ export function GeminiConnectDialog() {
                     Connect your Anthropic Claude account
                   </p>
                   <p>
-                    Create or copy an API key in Anthropic Console and paste it
-                    below. Aralin verifies it with Anthropic and loads every
-                    Claude model available on your account (Opus, Sonnet, Haiku).
+                    Paste an API key from Anthropic Console to unlock unlimited
+                    lessons with Opus, Sonnet, and Haiku models.
                   </p>
                   <a
                     href="https://console.anthropic.com/settings/keys"
@@ -661,7 +636,7 @@ export function GeminiConnectDialog() {
                       {claudeAccountLabel}
                     </p>
                     <p className="text-[11px] text-ink-secondary">
-                      Anthropic API · {claudeModels.length} Claude models
+                      Anthropic API · {claudeModels.length} models · Unlimited BYOK
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -783,7 +758,6 @@ export function GeminiConnectDialog() {
           {/* ==================== OPEN SOURCE CLOUD TAB (70B–235B) ==================== */}
           {tab === "opensource" && (
             <div className="space-y-4">
-              {/* Preset pills: Groq | OpenRouter | DeepSeek | Custom URL */}
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                 {OPENSOURCE_PRESETS.map((preset) => {
                   const active = openSourcePreset === preset.id;
@@ -817,7 +791,7 @@ export function GeminiConnectDialog() {
                         {activePresetObj.label} (Open-Weight Models)
                       </p>
                       <Badge variant="success" className="text-[10px]">
-                        Works on mobile
+                        Fast on mobile
                       </Badge>
                     </div>
                     <p>{activePresetObj.description}</p>
@@ -900,7 +874,7 @@ export function GeminiConnectDialog() {
                         {openSourceAccountLabel}
                       </p>
                       <p className="text-[11px] text-ink-secondary truncate">
-                        {openSourceModels.length} open-source models · No Aralin daily cap
+                        {openSourceModels.length} open-source models · Unlimited BYOK
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -1029,34 +1003,22 @@ export function GeminiConnectDialog() {
             </div>
           )}
 
-          {/* ==================== LOCAL AI TAB (1.5B–9B WebGPU + Ollama + Extractive) ==================== */}
+          {/* ==================== OFFLINE / PC TAB (Ollama + Instant Offline) ==================== */}
           {tab === "local" && (
             <div className="space-y-4">
-              {/* Engine choice: WebGPU | Ollama | Extractive */}
-              <div className="grid gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2">
                 {[
                   {
-                    id: "webgpu" as const,
-                    label: "Browser WebGPU",
-                    sub: webGpuSupported
-                      ? "1.5B–9B on device"
-                      : "Not supported here",
-                    icon: Cpu,
-                    disabled: !webGpuSupported,
-                  },
-                  {
                     id: "ollama" as const,
-                    label: "Ollama / Local URL",
-                    sub: "7B–70B on PC",
+                    label: "Ollama / LM Studio",
+                    sub: "Native PC GPU (7B–70B)",
                     icon: Server,
-                    disabled: false,
                   },
                   {
                     id: "extractive" as const,
-                    label: "Instant Extractive",
-                    sub: "Zero download",
+                    label: "Instant Offline",
+                    sub: "Zero wait · Works offline",
                     icon: Zap,
-                    disabled: false,
                   },
                 ].map((opt) => {
                   const Icon = opt.icon;
@@ -1065,9 +1027,8 @@ export function GeminiConnectDialog() {
                     <button
                       key={opt.id}
                       type="button"
-                      disabled={opt.disabled}
                       onClick={() => updateLocalConfig({ engine: opt.id })}
-                      className={`flex flex-col items-start rounded-xl border p-3 text-left transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                      className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
                         active
                           ? "border-accent bg-accent-soft/55"
                           : "border-border bg-surface hover:bg-surface-subtle/60"
@@ -1085,189 +1046,6 @@ export function GeminiConnectDialog() {
                 })}
               </div>
 
-              {/* Tiered WebGPU Open-Source Model Picker (Compact | Balanced | Powerhouse) */}
-              {localConfig.engine === "webgpu" && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-ink-secondary">
-                      Choose device tier (cached locally after first download)
-                    </span>
-                    <Badge variant="success" className="text-[10px]">
-                      Recommended: {deviceProfile.recommendedTier}
-                    </Badge>
-                  </div>
-
-                  {/* 3-Tier Switcher */}
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(["compact", "balanced", "powerhouse"] as const).map(
-                      (tier) => {
-                        const active = webGpuTier === tier;
-                        const isRec = deviceProfile.recommendedTier === tier;
-                        return (
-                          <button
-                            key={tier}
-                            type="button"
-                            onClick={() => setWebGpuTier(tier)}
-                            className={`flex flex-col items-center rounded-xl border px-2 py-2 text-center transition-colors cursor-pointer ${
-                              active
-                                ? "border-[#141414] bg-[#141414] text-[#f4f1ea]"
-                                : "border-border bg-surface text-ink hover:bg-surface-subtle/60"
-                            }`}
-                          >
-                            <span className="text-[11px] font-semibold">
-                              {tier === "compact"
-                                ? "Compact"
-                                : tier === "balanced"
-                                  ? "Balanced"
-                                  : "Powerhouse"}
-                              {isRec ? " ★" : ""}
-                            </span>
-                            <span
-                              className={`font-mono text-[10px] ${
-                                active ? "text-[#f4f1ea]/75" : "text-ink-muted"
-                              }`}
-                            >
-                              {TIER_META[tier].badge}
-                            </span>
-                          </button>
-                        );
-                      }
-                    )}
-                  </div>
-
-                  <p className="text-[11px] text-ink-muted">
-                    {TIER_META[webGpuTier].subtitle}
-                  </p>
-
-                  {/* Smart VRAM Guardrail Warning when picking heavy 7B-9B model on mobile/low-RAM */}
-                  {selectedModelHighRisk && (
-                    <div className="flex items-start gap-2 rounded-xl border border-highlight/40 bg-highlight-soft/75 p-3 text-xs text-ink">
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-highlight" />
-                      <div className="space-y-1">
-                        <p className="font-semibold">
-                          High memory model selected on this device
-                        </p>
-                        <p className="text-[11px] leading-relaxed text-ink-secondary">
-                          7B–9B in-browser models need 4.5–6.4 GB VRAM and may
-                          crash mobile or 4 GB browser tabs. For fast 70B+
-                          models on mobile, try the{" "}
-                          <button
-                            type="button"
-                            onClick={() => setTab("opensource")}
-                            className="font-semibold text-accent-ink underline cursor-pointer"
-                          >
-                            Open Source cloud tab
-                          </button>{" "}
-                          or pick a Compact 1.5B–3B model.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                    {tieredWebGpuModels.map((m) => {
-                      const active = localConfig.webGpuModel === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() =>
-                            updateLocalConfig({ webGpuModel: m.id })
-                          }
-                          className={`flex w-full items-start justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
-                            active
-                              ? "border-accent bg-accent-soft/55"
-                              : "border-border bg-surface hover:bg-surface-subtle/60"
-                          }`}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-semibold text-ink">
-                                {m.label}
-                              </span>
-                              <span className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
-                                {m.sizeLabel}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 text-[11px] text-ink-secondary">
-                              {m.description}
-                            </p>
-                          </div>
-                          {active && (
-                            <Check className="mt-1 h-4 w-4 shrink-0 text-accent" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Expandable Search Over Full Installed WebLLM Catalog */}
-                  <div className="border-t border-border pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => void handleOpenAllMlc()}
-                      className="text-xs font-semibold text-accent-ink hover:underline cursor-pointer"
-                    >
-                      {showAllMlc
-                        ? "Hide full WebLLM catalog"
-                        : "Browse all installed WebLLM open-source models →"}
-                    </button>
-
-                    {showAllMlc && (
-                      <div className="mt-2.5 space-y-2">
-                        <div className="relative">
-                          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
-                          <input
-                            type="search"
-                            value={mlcSearch}
-                            onChange={(e) => setMlcSearch(e.target.value)}
-                            placeholder="Search all MLC models (qwen3.5, deepseek, llama, mistral, gemma)..."
-                            className="w-full rounded-xl border border-border bg-bg/60 py-2 pl-9 pr-3 text-base sm:text-xs text-ink focus:border-accent focus:bg-surface focus:outline-none"
-                          />
-                        </div>
-                        {loadingMlc ? (
-                          <div className="flex items-center gap-2 py-3 text-xs text-ink-muted">
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>Loading WebLLM catalog...</span>
-                          </div>
-                        ) : (
-                          <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
-                            {filteredMlcCatalog.map((entry) => {
-                              const active =
-                                localConfig.webGpuModel === entry.id;
-                              return (
-                                <button
-                                  key={entry.id}
-                                  type="button"
-                                  onClick={() =>
-                                    updateLocalConfig({ webGpuModel: entry.id })
-                                  }
-                                  className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-left text-[11px] cursor-pointer ${
-                                    active
-                                      ? "border-accent bg-accent-soft/55"
-                                      : "border-border bg-surface hover:bg-surface-subtle/60"
-                                  }`}
-                                >
-                                  <span className="truncate font-mono text-ink">
-                                    {entry.id}
-                                  </span>
-                                  {entry.vramMB > 0 && (
-                                    <span className="shrink-0 font-mono text-[10px] text-ink-muted">
-                                      ~{(entry.vramMB / 1024).toFixed(1)} GB
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Ollama / LM Studio Connector */}
               {localConfig.engine === "ollama" && (
                 <div className="space-y-3 rounded-xl border border-border bg-surface-subtle/50 p-4">
                   <div className="space-y-1.5">
@@ -1328,26 +1106,24 @@ export function GeminiConnectDialog() {
                   )}
 
                   <p className="text-[11px] leading-relaxed text-ink-muted">
-                    Recommended local pulls:{" "}
+                    Recommended PC pulls:{" "}
                     <code className="font-mono text-ink">qwen3:8b</code>,{" "}
                     <code className="font-mono text-ink">llama3.1:8b</code>,{" "}
-                    <code className="font-mono text-ink">deepseek-r1:8b</code>,
-                    or <code className="font-mono text-ink">gemma3:12b</code>.
-                    Start Ollama with{" "}
+                    <code className="font-mono text-ink">gemma3:12b</code>. Run
+                    Ollama with{" "}
                     <code className="font-mono text-ink">
                       OLLAMA_ORIGINS=&quot;*&quot;
                     </code>{" "}
-                    so this browser can connect.
+                    to allow browser access.
                   </p>
                 </div>
               )}
 
-              {/* Instant Extractive Explainer */}
               {localConfig.engine === "extractive" && (
                 <div className="rounded-xl border border-border bg-surface-subtle/50 p-4 text-xs leading-relaxed text-ink-secondary">
-                  Generates citation-linked summaries, flashcards, and quizzes
+                  Builds citation-linked summaries, flashcards, and quizzes
                   instantly on any phone or laptop with zero downloads and zero
-                  API keys.
+                  internet required.
                 </div>
               )}
 
@@ -1362,18 +1138,21 @@ export function GeminiConnectDialog() {
                   });
                   closeConnectDialog();
                   toast({
-                    title: "Local AI active",
+                    title: "Offline / PC mode active",
                     description:
-                      localConfig.engine === "webgpu"
-                        ? `Using ${localConfig.webGpuModel.replace(/-q4f16_1-MLC$/i, "")} in your browser.`
-                        : localConfig.engine === "ollama"
-                          ? `Using ${localConfig.ollamaModel || "Ollama"} at ${ollamaUrlInput}.`
-                          : "Using Instant Extractive mode (offline, no key).",
+                      localConfig.engine === "ollama"
+                        ? `Using ${localConfig.ollamaModel || "Ollama"} at ${ollamaUrlInput}.`
+                        : "Using Instant Offline mode.",
                     tone: "success",
                   });
                 }}
               >
-                <span>Use Local AI</span>
+                <span>
+                  Use{" "}
+                  {localConfig.engine === "ollama"
+                    ? "Ollama / LM Studio"
+                    : "Instant Offline"}
+                </span>
               </Button>
             </div>
           )}

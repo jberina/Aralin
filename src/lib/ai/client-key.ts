@@ -9,11 +9,7 @@ import {
   type LocalAiEngine,
   type OpenSourcePresetId,
 } from "./provider";
-import {
-  DEFAULT_OLLAMA_URL,
-  DEFAULT_WEBGPU_MODEL,
-  type LocalAiConfig,
-} from "./local-ai";
+import { DEFAULT_OLLAMA_URL, type LocalAiConfig } from "./local-ai";
 
 const KEY_ACTIVE_PROVIDER = "aralin-active-ai-provider";
 const KEY_GEMINI_API = "aralin-gemini-api-key";
@@ -62,6 +58,7 @@ function safeSet(key: string, value: string): void {
 export function getSavedActiveProvider(): AiProviderKind | null {
   const val = safeGet(KEY_ACTIVE_PROVIDER);
   if (
+    val === "free" ||
     val === "gemini" ||
     val === "claude" ||
     val === "opensource" ||
@@ -241,12 +238,11 @@ export function clearOpenSourceSession(): void {
   safeSet(KEY_OS_CACHE, "");
 }
 
-/* ---------- Local AI ---------- */
+/* ---------- Offline / PC Local AI (Ollama + Instant Extractive) ---------- */
 
 export function getSavedLocalAiConfig(): LocalAiConfig {
   const fallback: LocalAiConfig = {
-    engine: "webgpu",
-    webGpuModel: DEFAULT_WEBGPU_MODEL,
+    engine: "extractive",
     ollamaUrl: DEFAULT_OLLAMA_URL,
     ollamaModel: "",
   };
@@ -255,14 +251,9 @@ export function getSavedLocalAiConfig(): LocalAiConfig {
   try {
     const parsed = JSON.parse(raw) as Partial<LocalAiConfig>;
     const engine: LocalAiEngine =
-      parsed.engine === "ollama" ||
-      parsed.engine === "extractive" ||
-      parsed.engine === "webgpu"
-        ? parsed.engine
-        : "webgpu";
+      parsed.engine === "ollama" ? "ollama" : "extractive";
     return {
       engine,
-      webGpuModel: parsed.webGpuModel?.trim() || DEFAULT_WEBGPU_MODEL,
       ollamaUrl: parsed.ollamaUrl?.trim() || DEFAULT_OLLAMA_URL,
       ollamaModel: parsed.ollamaModel?.trim() || "",
     };
@@ -282,6 +273,11 @@ export function getAiRequestHeaders(
 ): Record<string, string> {
   const headers: Record<string, string> = { ...(base ?? {}) };
   const active = getSavedActiveProvider();
+
+  if (active === "free") {
+    headers["x-ai-provider"] = "free";
+    return headers;
+  }
 
   if (active === "local") {
     headers["x-ai-provider"] = "local";
@@ -305,7 +301,6 @@ export function getAiRequestHeaders(
     return headers;
   }
 
-  // Default to Gemini when active or fallback
   const oauth = getSavedOAuthSession();
   const geminiKey = getSavedClientGeminiKey();
   if (active === "gemini" || oauth?.accessToken || geminiKey) {
@@ -317,7 +312,9 @@ export function getAiRequestHeaders(
     }
     headers["x-ai-model"] = getSavedGeminiModel();
     headers["x-gemini-model"] = getSavedGeminiModel();
+    return headers;
   }
 
+  headers["x-ai-provider"] = "free";
   return headers;
 }

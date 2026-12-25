@@ -22,13 +22,8 @@ import {
   type OpenSourcePresetId,
 } from "@/lib/ai/provider";
 import {
-  CURATED_WEBGPU_MODELS,
-  DEFAULT_MOBILE_WEBGPU_MODEL,
   DEFAULT_OLLAMA_URL,
-  DEFAULT_WEBGPU_MODEL,
-  detectDeviceWebGpuProfile,
   discoverOllamaModels,
-  type DeviceWebGpuProfile,
   type LocalAiConfig,
 } from "@/lib/ai/local-ai";
 import {
@@ -92,20 +87,25 @@ export interface AiAccountContextValue {
   activeProvider: AiProviderKind | null;
   connected: boolean;
 
-  // Gemini state
+  // Built-in Free Cloud AI state (server-hosted Gemini -> Groq fallback)
+  freeAiAvailable: boolean;
+  freePrimaryModel: string | null;
+  freeFallbackAvailable: boolean;
+
+  // Gemini BYOK state
   geminiConnected: boolean;
   geminiAuthMode: "oauth" | "api_key" | "none";
   geminiAccountLabel: string | null;
   geminiModel: string;
   geminiModels: DiscoveredModel[];
 
-  // Claude state
+  // Claude BYOK state
   claudeConnected: boolean;
   claudeAccountLabel: string | null;
   claudeModel: string;
   claudeModels: DiscoveredModel[];
 
-  // Open Source cloud state (Groq / OpenRouter / DeepSeek / Custom)
+  // Open Source BYOK cloud state (Groq / OpenRouter / DeepSeek / Custom)
   openSourceConnected: boolean;
   openSourcePreset: OpenSourcePresetId;
   openSourceBaseUrl: string;
@@ -113,10 +113,8 @@ export interface AiAccountContextValue {
   openSourceModel: string;
   openSourceModels: DiscoveredModel[];
 
-  // Local AI state
+  // Offline / PC Local AI state (Ollama + Instant Extractive)
   localConfig: LocalAiConfig;
-  webGpuSupported: boolean;
-  deviceProfile: DeviceWebGpuProfile;
   ollamaModels: string[];
 
   // Active summary helpers
@@ -132,6 +130,7 @@ export interface AiAccountContextValue {
 
   // Actions
   selectActiveProvider: (provider: AiProviderKind) => void;
+  activateFreeAi: () => void;
   setGeminiModel: (modelId: string) => void;
   setClaudeModel: (modelId: string) => void;
   setOpenSourceModel: (modelId: string) => void;
@@ -208,6 +207,10 @@ export function GeminiAccountProvider({
   const [activeProvider, setActiveProviderState] =
     useState<AiProviderKind | null>(null);
 
+  const [freeAiAvailable, setFreeAiAvailable] = useState(false);
+  const [freePrimaryModel, setFreePrimaryModel] = useState<string | null>(null);
+  const [freeFallbackAvailable, setFreeFallbackAvailable] = useState(false);
+
   const [geminiAuthMode, setGeminiAuthMode] = useState<
     "oauth" | "api_key" | "none"
   >("none");
@@ -245,16 +248,9 @@ export function GeminiAccountProvider({
   );
 
   const [localConfig, setLocalConfigState] = useState<LocalAiConfig>({
-    engine: "webgpu",
-    webGpuModel: DEFAULT_WEBGPU_MODEL,
+    engine: "extractive",
     ollamaUrl: DEFAULT_OLLAMA_URL,
     ollamaModel: "",
-  });
-  const [deviceProfile, setDeviceProfile] = useState<DeviceWebGpuProfile>({
-    supported: false,
-    isMobile: false,
-    deviceMemoryGB: null,
-    recommendedTier: "balanced",
   });
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
 
@@ -262,8 +258,7 @@ export function GeminiAccountProvider({
   const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
-    const profile = detectDeviceWebGpuProfile();
-    setDeviceProfile(profile);
+    let active = true;
 
     const oauth = getSavedOAuthSession();
     const gKey = getSavedClientGeminiKey();
@@ -322,44 +317,57 @@ export function GeminiAccountProvider({
     }
 
     const savedLocal = getSavedLocalAiConfig();
-    if (!profile.supported && savedLocal.engine === "webgpu") {
-      setLocalConfigState({ ...savedLocal, engine: "extractive" });
-    } else if (
-      profile.recommendedTier === "compact" &&
-      savedLocal.webGpuModel === DEFAULT_WEBGPU_MODEL &&
-      !window.localStorage.getItem("aralin-local-ai-config")
-    ) {
-      setLocalConfigState({
-        ...savedLocal,
-        webGpuModel: DEFAULT_MOBILE_WEBGPU_MODEL,
-      });
-    } else {
-      setLocalConfigState(savedLocal);
-    }
+    setLocalConfigState(savedLocal);
 
     const savedActive = getSavedActiveProvider();
-    if (savedActive === "gemini" && gReady) {
-      setActiveProviderState("gemini");
-    } else if (savedActive === "claude" && cReady) {
-      setActiveProviderState("claude");
-    } else if (savedActive === "opensource" && osReady) {
-      setActiveProviderState("opensource");
-    } else if (savedActive === "local") {
-      setActiveProviderState("local");
-    } else if (gReady) {
-      setActiveProviderState("gemini");
-      setSavedActiveProvider("gemini");
-    } else if (cReady) {
-      setActiveProviderState("claude");
-      setSavedActiveProvider("claude");
-    } else if (osReady) {
-      setActiveProviderState("opensource");
-      setSavedActiveProvider("opensource");
-    } else {
-      setActiveProviderState(null);
+    let initialProvider: AiProviderKind | null = null;
+    if (savedActive === "gemini" && gReady) initialProvider = "gemini";
+    else if (savedActive === "claude" && cReady) initialProvider = "claude";
+    else if (savedActive === "opensource" && osReady)
+      initialProvider = "opensource";
+    else if (savedActive === "local") initialProvider = "local";
+    else if (savedActive === "free") initialProvider = "free";
+    else if (gReady) initialProvider = "gemini";
+    else if (cReady) initialProvider = "claude";
+    else if (osReady) initialProvider = "opensource";
+
+    if (initialProvider) {
+      setActiveProviderState(initialProvider);
     }
 
-    setReady(true);
+    // Check if Built-in Free Cloud AI (Gemini 2.5 Flash -> Groq Llama 3.3 70B) is live on server
+    void fetch("/api/quota", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            freeAiAvailable?: boolean;
+            freePrimaryModel?: string | null;
+            freeFallbackAvailable?: boolean;
+          } | null
+        ) => {
+          if (!active) return;
+          const isFreeLive = Boolean(data?.freeAiAvailable);
+          setFreeAiAvailable(isFreeLive);
+          setFreePrimaryModel(data?.freePrimaryModel ?? null);
+          setFreeFallbackAvailable(Boolean(data?.freeFallbackAvailable));
+
+          if (isFreeLive && !initialProvider) {
+            setActiveProviderState("free");
+            setSavedActiveProvider("free");
+          } else if (!isFreeLive && initialProvider === "free") {
+            setActiveProviderState(null);
+          }
+        }
+      )
+      .catch(() => {})
+      .finally(() => {
+        if (active) setReady(true);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const selectActiveProvider = useCallback((provider: AiProviderKind) => {
@@ -367,6 +375,10 @@ export function GeminiAccountProvider({
     setSavedActiveProvider(provider);
     window.dispatchEvent(new Event("aralin:quota-updated"));
   }, []);
+
+  const activateFreeAi = useCallback(() => {
+    selectActiveProvider("free");
+  }, [selectActiveProvider]);
 
   const fetchAndStoreGeminiModels = useCallback(
     async (payload: {
@@ -498,7 +510,12 @@ export function GeminiAccountProvider({
     setGeminiAccountLabel(email || name || "Google Gemini");
     selectActiveProvider("gemini");
     return list;
-  }, [fetchAndStoreGeminiModels, googleClientId, googleOAuthAvailable, selectActiveProvider]);
+  }, [
+    fetchAndStoreGeminiModels,
+    googleClientId,
+    googleOAuthAvailable,
+    selectActiveProvider,
+  ]);
 
   const refreshGeminiModels = useCallback(async () => {
     const oauth = getSavedOAuthSession();
@@ -518,16 +535,18 @@ export function GeminiAccountProvider({
     setGeminiAccountLabel(null);
     setGeminiModels(SUGGESTED_GEMINI_MODELS);
     if (activeProvider === "gemini") {
-      const fallback = claudeConnected
-        ? "claude"
-        : openSourceConnected
-          ? "opensource"
-          : null;
+      const fallback = freeAiAvailable
+        ? "free"
+        : claudeConnected
+          ? "claude"
+          : openSourceConnected
+            ? "opensource"
+            : null;
       setActiveProviderState(fallback);
       setSavedActiveProvider(fallback);
     }
     window.dispatchEvent(new Event("aralin:quota-updated"));
-  }, [activeProvider, claudeConnected, openSourceConnected]);
+  }, [activeProvider, claudeConnected, freeAiAvailable, openSourceConnected]);
 
   /* ---------- Claude actions ---------- */
 
@@ -594,8 +613,9 @@ export function GeminiAccountProvider({
     setClaudeAccountLabel(null);
     setClaudeModels(SUGGESTED_CLAUDE_MODELS);
     if (activeProvider === "claude") {
-      const fallback =
-        geminiAuthMode !== "none"
+      const fallback = freeAiAvailable
+        ? "free"
+        : geminiAuthMode !== "none"
           ? "gemini"
           : openSourceConnected
             ? "opensource"
@@ -604,9 +624,9 @@ export function GeminiAccountProvider({
       setSavedActiveProvider(fallback);
     }
     window.dispatchEvent(new Event("aralin:quota-updated"));
-  }, [activeProvider, geminiAuthMode, openSourceConnected]);
+  }, [activeProvider, freeAiAvailable, geminiAuthMode, openSourceConnected]);
 
-  /* ---------- Open Source Cloud actions (Groq / OpenRouter / DeepSeek / Custom) ---------- */
+  /* ---------- Open Source Cloud actions ---------- */
 
   const selectOpenSourcePreset = useCallback((presetId: OpenSourcePresetId) => {
     const preset = OPENSOURCE_PRESETS.find((p) => p.id === presetId);
@@ -715,8 +735,9 @@ export function GeminiAccountProvider({
       presetObj ? presetObj.suggestedModels : SUGGESTED_OPENSOURCE_MODELS
     );
     if (activeProvider === "opensource") {
-      const fallback =
-        geminiAuthMode !== "none"
+      const fallback = freeAiAvailable
+        ? "free"
+        : geminiAuthMode !== "none"
           ? "gemini"
           : claudeConnected
             ? "claude"
@@ -725,9 +746,15 @@ export function GeminiAccountProvider({
       setSavedActiveProvider(fallback);
     }
     window.dispatchEvent(new Event("aralin:quota-updated"));
-  }, [activeProvider, claudeConnected, geminiAuthMode, openSourcePreset]);
+  }, [
+    activeProvider,
+    claudeConnected,
+    freeAiAvailable,
+    geminiAuthMode,
+    openSourcePreset,
+  ]);
 
-  /* ---------- Local AI actions ---------- */
+  /* ---------- Offline / PC Local AI actions ---------- */
 
   const updateLocalConfig = useCallback((patch: Partial<LocalAiConfig>) => {
     setLocalConfigState((prev) => {
@@ -791,14 +818,15 @@ export function GeminiAccountProvider({
   }, []);
 
   const geminiConnected = geminiAuthMode !== "none";
-  const webGpuSupported = deviceProfile.supported;
   const connected =
+    (activeProvider === "free" && freeAiAvailable) ||
     activeProvider === "local" ||
     (activeProvider === "gemini" && geminiConnected) ||
     (activeProvider === "claude" && claudeConnected) ||
     (activeProvider === "opensource" && openSourceConnected);
 
   const activeProviderLabel = (() => {
+    if (activeProvider === "free") return "Free AI";
     if (activeProvider === "claude") return "Claude";
     if (activeProvider === "opensource") {
       return (
@@ -806,12 +834,13 @@ export function GeminiAccountProvider({
         "Open Source"
       );
     }
-    if (activeProvider === "local") return "Local AI";
+    if (activeProvider === "local") return "Offline / PC";
     if (activeProvider === "gemini") return "Gemini";
     return "Not connected";
   })();
 
   const activeModelLabel = (() => {
+    if (activeProvider === "free") return freePrimaryModel || "Gemini / Groq";
     if (activeProvider === "claude") return claudeModel;
     if (activeProvider === "opensource") return openSourceModel;
     if (activeProvider === "gemini") return geminiModel;
@@ -819,15 +848,7 @@ export function GeminiAccountProvider({
       if (localConfig.engine === "ollama") {
         return localConfig.ollamaModel || "Ollama";
       }
-      if (localConfig.engine === "webgpu" && webGpuSupported) {
-        const found = CURATED_WEBGPU_MODELS.find(
-          (m) => m.id === localConfig.webGpuModel
-        );
-        return found
-          ? found.label.split(" (")[0]
-          : localConfig.webGpuModel.replace(/-q4f16_1-MLC$/i, "");
-      }
-      return "Instant Local";
+      return "Instant Offline";
     }
     return "Choose AI";
   })();
@@ -838,6 +859,9 @@ export function GeminiAccountProvider({
         ready,
         activeProvider,
         connected,
+        freeAiAvailable,
+        freePrimaryModel,
+        freeFallbackAvailable,
         geminiConnected,
         geminiAuthMode,
         geminiAccountLabel,
@@ -854,8 +878,6 @@ export function GeminiAccountProvider({
         openSourceModel,
         openSourceModels,
         localConfig,
-        webGpuSupported,
-        deviceProfile,
         ollamaModels,
         activeModelLabel,
         activeProviderLabel,
@@ -865,6 +887,7 @@ export function GeminiAccountProvider({
         openConnectDialog: () => setDialogOpen(true),
         closeConnectDialog: () => setDialogOpen(false),
         selectActiveProvider,
+        activateFreeAi,
         setGeminiModel,
         setClaudeModel,
         setOpenSourceModel,

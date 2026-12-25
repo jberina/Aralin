@@ -152,9 +152,10 @@ export default function SettingsPage() {
               Workspace &amp; Export
             </h1>
             <p className="max-w-[54ch] text-sm text-ink-secondary leading-relaxed">
-              Manage your Gemini, Claude, or Local AI providers, choose your
-              default study language, and compile all topic summaries into one
-              printable A4 PDF book.
+              Manage Built-in Free AI, Google Gemini, Anthropic Claude, Open
+              Source cloud models, or Local AI, choose your default study
+              language, and compile all topic summaries into one printable A4
+              PDF book.
             </p>
           </div>
         </section>
@@ -190,8 +191,9 @@ export default function SettingsPage() {
                 </div>
 
                 <p className="text-xs leading-relaxed text-ink-secondary">
-                  Switch anytime between Google Gemini, Anthropic Claude,
-                  Browser WebGPU, local Ollama, or instant offline extraction.
+                  Switch anytime between Built-in Free AI, Google Gemini,
+                  Anthropic Claude, Open Source cloud (Groq/OpenRouter), local
+                  Ollama, or instant offline extraction.
                 </p>
               </div>
 

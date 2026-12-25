@@ -14,7 +14,6 @@
   "dependencies": {
     "@ai-sdk/anthropic": "latest",
     "@ai-sdk/google": "latest",
-    "@mlc-ai/web-llm": "^0.2.79",
     "@radix-ui/react-dialog": "^1.1.14",
     "@radix-ui/react-tabs": "^1.1.12",
     "ai": "latest",

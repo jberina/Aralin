@@ -11,7 +11,8 @@ export interface QuotaResponse {
   remaining: number;
   resetAt: string;
   aiConfigured?: boolean;
-  provider?: "gemini" | "local";
+  freeAiAvailable?: boolean;
+  provider?: "free" | "gemini" | "claude" | "openai-compat" | "local";
 }
 
 export function QuotaBadge({ className }: { className?: string }) {
