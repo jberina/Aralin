@@ -8,8 +8,10 @@ interface AralinLogoProps {
 }
 
 /**
- * Bespoke Aralin editorial brand emblem:
- * An architectural folded page + terracotta bookmark apex forming a stylized "A".
+ * Minimalist academic colophon mark for Aralin:
+ * An unboxed open folio — solid charcoal ink left leaf paired with a
+ * structured right leaf and a single terracotta citation rule, inspired by
+ * Swiss university press emblems.
  */
 export function AralinLogo({
   showWordmark = true,
@@ -28,48 +30,47 @@ export function AralinLogo({
   return (
     <span className={cn("inline-flex items-center gap-2.5 select-none", className)}>
       <svg
-        viewBox="0 0 40 40"
+        viewBox="0 0 32 32"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
         className={cn(iconDimensions, "shrink-0")}
       >
-        {/* Warm archival square seal */}
-        <rect
-          x="1.5"
-          y="1.5"
-          width="37"
-          height="37"
-          rx="10"
-          className="fill-surface stroke-border-strong"
-          strokeWidth="1.5"
-        />
-        {/* Subtle left study page fold */}
+        {/* Left folio leaf — solid archival ink */}
         <path
-          d="M11 29.5L18.5 10.5H21.5L29 29.5"
-          className="stroke-ink"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          d="M3.5 7.2C8.1 6.3 12.3 7.3 15 9.8V25.2C12.3 23.1 8.1 22.3 3.5 23.1V7.2Z"
+          className="fill-ink"
         />
-        {/* Terracotta bookmark bar crossing the A & dipping like a study ribbon */}
+
+        {/* Right folio leaf — crisp open page frame */}
         <path
-          d="M14.2 22.8H25.8"
+          d="M27.7 8.1C23.5 7.4 19.7 8.3 17.3 10.4V24.1C19.8 22.4 23.6 21.7 27.7 22.4V8.1Z"
+          className="fill-bg stroke-ink"
+          strokeWidth="1.65"
+          strokeLinejoin="miter"
+        />
+
+        {/* Single terracotta citation rule on the right leaf */}
+        <path
+          d="M19.8 14.1L25.1 13.4"
           className="stroke-accent"
-          strokeWidth="2.4"
-          strokeLinecap="round"
+          strokeWidth="1.9"
+          strokeLinecap="butt"
         />
-        {/* Terracotta bookmark apex pennant */}
+
+        {/* Secondary ink text rule */}
         <path
-          d="M27.5 6.5V15.5L30.5 13.2L33.5 15.5V6.5H27.5Z"
-          className="fill-accent"
+          d="M19.8 17.9L23.7 17.4"
+          className="stroke-ink/65"
+          strokeWidth="1.45"
+          strokeLinecap="butt"
         />
       </svg>
 
       {showWordmark && (
         <span
           className={cn(
-            "font-display font-semibold tracking-[-0.025em] text-ink leading-none",
+            "font-editorial font-semibold tracking-[-0.03em] text-ink leading-none",
             wordmarkSize
           )}
         >
